@@ -376,4 +376,18 @@ function confirm() {
   justify-content: center;
   box-shadow: 0 12rpx 28rpx rgba(232, 85, 45, 0.22);
 }
+
+/* H5 宽屏体验：规格弹窗改为居中，而不是贴底 */
+/* #ifdef H5 */
+.spec-sheet {
+  top: 50%;
+  bottom: auto;
+  transform: translate(-50%, -50%);
+  width: 680px;
+  max-width: calc(100vw - 48px);
+  max-height: 84vh;
+  border-radius: 32rpx;
+  padding-bottom: 0;
+}
+/* #endif */
 </style>

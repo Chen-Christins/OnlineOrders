@@ -641,6 +641,25 @@ function clearTable(tableNo: string) {
   margin-top: 20rpx;
 }
 
+/* H5 宽屏下改为居中弹窗，避免账单详情贴在屏幕底部 */
+/* #ifdef H5 */
+.sheet {
+  top: 50%;
+  bottom: auto;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 680px;
+  max-width: calc(100vw - 48px);
+  max-height: 84vh;
+  border-radius: 32rpx;
+  padding: 32rpx 32rpx 28rpx;
+}
+
+.sheet-body {
+  max-height: 48vh;
+}
+/* #endif */
+
 .sheet-btn {
   flex: 1;
   height: 80rpx;
