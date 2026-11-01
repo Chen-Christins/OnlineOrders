@@ -6,3 +6,4 @@ unpackage
 .env
 .env.*
 !.env.example
+server/bin/
