@@ -1,9 +1,13 @@
-import { apiRequest } from '@/services/api'
+import { ref } from 'vue'
+import { apiRequest, errorMessage } from '@/services/api'
 import { USE_API } from '@/services/runtimeConfig'
 import {
   clearCustomerSession,
+  getCustomerProvider,
   getCustomerToken,
+  getCustomerUser,
   setCustomerSession,
+  type CustomerProvider,
 } from '@/services/token'
 import type { Customer } from '@/types'
 
@@ -14,7 +18,16 @@ interface CustomerLoginResponse {
   customer: Customer
 }
 
-let pending: Promise<void> | null = null
+export const customerUser = ref<Customer | null>(getCustomerUser())
+export const customerProvider = ref<CustomerProvider | ''>(getCustomerProvider())
+export const customerLoginError = ref('')
+
+let pending: Promise<CustomerProvider> | null = null
+
+function syncState(): void {
+  customerUser.value = getCustomerUser()
+  customerProvider.value = getCustomerProvider()
+}
 
 function getDeviceId(): string {
   try {
@@ -44,13 +57,15 @@ function wechatLoginCode(): Promise<string> {
   })
 }
 
-async function guestLogin(): Promise<void> {
+async function guestLogin(): Promise<CustomerProvider> {
   const result = await apiRequest<CustomerLoginResponse>('/auth/guest', {
     method: 'POST',
     body: { deviceId: getDeviceId() },
     auth: 'none',
   })
-  setCustomerSession(result.token, result.customer)
+  setCustomerSession(result.token, result.customer, 'guest')
+  syncState()
+  return 'guest'
 }
 
 /**
@@ -58,16 +73,24 @@ async function guestLogin(): Promise<void> {
  * - 微信小程序：静默 uni.login -> /auth/wechat
  * - 微信登录未配置/失败：回退到设备游客身份
  * - H5：设备游客身份
+ *
+ * 小程序即使之前是游客身份，也会在配置好微信登录后尝试升级。
  */
-export async function ensureCustomerSession(force = false): Promise<void> {
-  if (!USE_API) return
-  if (!force && getCustomerToken()) return
+export async function ensureCustomerSession(
+  force = false,
+): Promise<CustomerProvider> {
+  if (!USE_API) return 'guest'
   if (pending) return pending
 
-  pending = (async () => {
-    if (force) clearCustomerSession()
+  pending = (async (): Promise<CustomerProvider> => {
+    const existingToken = getCustomerToken()
+    const existingProvider = getCustomerProvider()
 
     // #ifdef MP-WEIXIN
+    if (!force && existingToken && existingProvider === 'wechat') {
+      syncState()
+      return 'wechat'
+    }
     try {
       const code = await wechatLoginCode()
       const result = await apiRequest<CustomerLoginResponse>('/auth/wechat', {
@@ -75,18 +98,34 @@ export async function ensureCustomerSession(force = false): Promise<void> {
         body: { code },
         auth: 'none',
       })
-      setCustomerSession(result.token, result.customer)
-      return
+      setCustomerSession(result.token, result.customer, 'wechat')
+      customerLoginError.value = ''
+      syncState()
+      return 'wechat'
     } catch (error) {
-      console.warn('[customer] 微信登录失败，回退游客身份', error)
+      customerLoginError.value = errorMessage(error, '微信登录失败')
+      console.warn('[customer] 微信登录失败，尝试游客身份', error)
+      if (existingToken) {
+        syncState()
+        return existingProvider === 'wechat' ? 'wechat' : 'guest'
+      }
     }
     // #endif
 
-    await guestLogin()
+    if (!force && existingToken) {
+      syncState()
+      return existingProvider === 'wechat' ? 'wechat' : 'guest'
+    }
+
+    if (force) {
+      clearCustomerSession()
+      syncState()
+    }
+    return guestLogin()
   })()
 
   try {
-    await pending
+    return await pending
   } finally {
     pending = null
   }

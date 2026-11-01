@@ -12,6 +12,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/joho/godotenv"
+
 	"onlineorders/server/internal/api"
 	"onlineorders/server/internal/auth"
 	"onlineorders/server/internal/config"
@@ -33,7 +35,15 @@ func main() {
 	}
 
 	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo})))
+	// 本地开发自动读取 .env；已存在的环境变量优先级更高。
+	_ = godotenv.Load(".env")
+	_ = godotenv.Load("server/.env")
 	cfg := config.Load()
+	if cfg.WeChatAppID != "" && cfg.WeChatSecret != "" {
+		slog.Info("wechat login enabled", "appid", cfg.WeChatAppID)
+	} else {
+		slog.Warn("wechat login disabled: WECHAT_APPID / WECHAT_SECRET not set")
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()

@@ -44,6 +44,9 @@ export function clearAuthSession(): void {
 
 export const CUSTOMER_TOKEN_KEY = 'xiaoman_customer_token_v1'
 export const CUSTOMER_USER_KEY = 'xiaoman_customer_user_v1'
+export const CUSTOMER_PROVIDER_KEY = 'xiaoman_customer_provider_v1'
+
+export type CustomerProvider = 'wechat' | 'guest'
 
 export function getCustomerToken(): string {
   try {
@@ -65,12 +68,27 @@ export function getCustomerUser(): Customer | null {
   }
 }
 
-export function setCustomerSession(token: string, customer: Customer): void {
+export function setCustomerSession(
+  token: string,
+  customer: Customer,
+  provider: CustomerProvider,
+): void {
   try {
     uni.setStorageSync(CUSTOMER_TOKEN_KEY, token)
     uni.setStorageSync(CUSTOMER_USER_KEY, JSON.stringify(customer))
+    uni.setStorageSync(CUSTOMER_PROVIDER_KEY, provider)
   } catch (error) {
     console.warn('[auth] 保存顾客登录态失败', error)
+  }
+}
+
+export function getCustomerProvider(): CustomerProvider | '' {
+  try {
+    const value = String(uni.getStorageSync(CUSTOMER_PROVIDER_KEY) || '')
+    return value === 'wechat' || value === 'guest' ? value : ''
+  } catch (error) {
+    console.warn('[auth] 读取顾客登录方式失败', error)
+    return ''
   }
 }
 
@@ -78,6 +96,7 @@ export function clearCustomerSession(): void {
   try {
     uni.removeStorageSync(CUSTOMER_TOKEN_KEY)
     uni.removeStorageSync(CUSTOMER_USER_KEY)
+    uni.removeStorageSync(CUSTOMER_PROVIDER_KEY)
   } catch (error) {
     console.warn('[auth] 清理顾客登录态失败', error)
   }

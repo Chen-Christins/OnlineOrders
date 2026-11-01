@@ -11,10 +11,64 @@ import {
 } from '@/services/appService'
 import { useLiveRefresh } from '@/composables/useLiveRefresh'
 import { USE_API } from '@/services/runtimeConfig'
+import {
+  customerLoginError,
+  customerProvider,
+  customerUser,
+  ensureCustomerSession,
+} from '@/services/customerAuth'
 import { formatPrice } from '@/utils/format'
 import { SESSION_STATUS_LABEL } from '@/types'
 
 const cart = useCartStore()
+
+let isWeixinMp = false
+// #ifdef MP-WEIXIN
+isWeixinMp = true
+// #endif
+
+const profileName = computed(() => {
+  if (!USE_API) return '堂食顾客'
+  return (
+    customerUser.value?.nickname ||
+    (customerProvider.value === 'wechat' ? '微信用户' : '游客顾客')
+  )
+})
+
+const profileSubtitle = computed(() => {
+  if (!USE_API) return '本地演示账号 · 无需登录'
+  if (customerProvider.value === 'wechat') return '已通过微信登录'
+  if (isWeixinMp) {
+    return customerLoginError.value
+      ? '微信登录失败 · 当前为游客身份'
+      : '游客身份 · 仅保留在当前设备'
+  }
+  return 'H5 游客身份 · 微信登录请使用小程序'
+})
+
+const profileTag = computed(() => {
+  if (!USE_API) return 'DEMO'
+  return customerProvider.value === 'wechat' ? 'WECHAT' : 'GUEST'
+})
+
+const showWechatLogin = computed(
+  () =>
+    USE_API &&
+    isWeixinMp &&
+    customerProvider.value !== 'wechat',
+)
+
+async function loginWechat() {
+  const provider = await ensureCustomerSession(true)
+  if (provider === 'wechat') {
+    uni.showToast({ title: '微信登录成功', icon: 'success' })
+  } else {
+    uni.showToast({
+      title: customerLoginError.value || '微信登录失败',
+      icon: 'none',
+    })
+  }
+}
 
 useLiveRefresh(30000, async () => {
   if (USE_API) await loadCustomerOrders()
@@ -94,12 +148,27 @@ function showAbout() {
 <template>
   <view class="page customer-page mine-page">
     <view class="profile">
-      <view class="avatar">🧑‍🍳</view>
-      <view class="profile-main">
-        <view class="profile-name">堂食顾客</view>
-        <view class="profile-sub">本地演示账号 · 无需登录</view>
+      <view class="avatar">
+        <image
+          v-if="customerUser?.avatarUrl"
+          :src="customerUser.avatarUrl"
+          mode="aspectFill"
+          class="avatar-img"
+        />
+        <text v-else>🧑‍🍳</text>
       </view>
-      <view class="profile-tag">DEMO</view>
+      <view class="profile-main">
+        <view class="profile-name">{{ profileName }}</view>
+        <view class="profile-sub">{{ profileSubtitle }}</view>
+      </view>
+      <view
+        v-if="showWechatLogin"
+        class="profile-tag login"
+        @tap="loginWechat"
+      >
+        微信登录
+      </view>
+      <view v-else class="profile-tag">{{ profileTag }}</view>
     </view>
 
     <view v-if="currentActive && currentSession" class="current-card">
@@ -210,6 +279,12 @@ function showAbout() {
   justify-content: center;
   font-size: 54rpx;
   flex-shrink: 0;
+  overflow: hidden;
+}
+
+.avatar-img {
+  width: 100%;
+  height: 100%;
 }
 
 .profile-main {
@@ -236,6 +311,15 @@ function showAbout() {
   font-size: 18rpx;
   font-weight: 800;
   letter-spacing: 2rpx;
+  flex-shrink: 0;
+}
+
+.profile-tag.login {
+  background: #e6f5ed;
+  color: $success;
+  letter-spacing: 0;
+  font-size: 20rpx;
+  padding: 8rpx 16rpx;
 }
 
 .current-card {

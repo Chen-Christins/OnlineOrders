@@ -313,6 +313,11 @@ cd server && go build -o bin/api ./cmd/api
 - 支付为模拟（前端 mock + 后端 mock），支付宝未接入
 - WebSocket 鉴权 token 放在查询参数中，生产环境应使用 WSS 并注意日志脱敏
 - 微信登录需要后端配置 `WECHAT_APPID` / `WECHAT_SECRET`；未配置时小程序回退游客身份
+- 后端会自动读取 `server/.env`；配置方式：
+  ```bash
+  cp server/.env.example server/.env
+  # 编辑 WECHAT_APPID / WECHAT_SECRET 后重启后端
+  ```
 - 菜品图片在 API 模式会保存为 base64 文本；正式环境应改为对象存储并保存 URL
 - Docker 配置未在当前环境验证
 - 无优惠、会员、发票、后厨 KDS、打印

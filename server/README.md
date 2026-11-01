@@ -127,6 +127,15 @@ go build -trimpath -ldflags="-s -w" -o bin/api ./cmd/api
 | `WECHAT_APPID` | 空 | 小程序 AppID，微信登录用 |
 | `WECHAT_SECRET` | 空 | 小程序 Secret，微信登录用 |
 
+本地开发可直接复制 `.env`：
+
+```bash
+cp .env.example .env
+# 填入 WECHAT_APPID / WECHAT_SECRET，然后重启服务
+```
+
+启动日志会明确打印 `wechat login enabled` 或 `wechat login disabled`。
+
 ## API 文档
 
 完整接口、示例、错误码见：
