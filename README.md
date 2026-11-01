@@ -32,8 +32,10 @@
 | 状态管理 | Pinia |
 | 构建 | Vite 5 |
 | 样式 | SCSS + rpx + 设计令牌 |
-| 数据 | 本地 mock + `uni.setStorageSync`（含图片 base64） |
-| 测试 | vue-tsc + Playwright 冒烟脚本 |
+| 前端数据 | 本地 mock + `uni.setStorageSync`（当前演示模式） |
+| 后端 | Go 1.26 + `net/http` + PostgreSQL + pgx |
+| 后端能力 | JWT、SSE、服务端计价、支付抽象 |
+| 测试 | vue-tsc + Playwright + Go 单元测试 |
 
 ## 快速开始
 
@@ -46,6 +48,23 @@ npm run dev:h5
 
 - 顾客端：<http://localhost:5173/>
 - 商家端：<http://localhost:5173/#/pages-merchant/dashboard/dashboard>
+
+## Go 后端（v0.1）
+
+后端代码在 `server/`，技术栈为 Go 1.26 + PostgreSQL。当前前端仍使用本地 mock，前端接入 API 属于路线图 v0.2。
+
+```bash
+cd server
+export DATABASE_URL='postgres://orders:orders@localhost:5432/online_orders?sslmode=disable'
+go run ./cmd/api
+```
+
+- 后端说明：`server/README.md`
+- 接口文档：`docs/API.md`
+- 数据库设计：`docs/SCHEMA.md`
+- 路线图：`ROADMAP.md`
+
+Docker 配置已预留在 `server/docker-compose.yml`，部署阶段再验证。
 
 ### 微信小程序
 
@@ -180,6 +199,18 @@ src/
 scripts/
 ├── smoke.mjs              顾客 + 商家主流程冒烟
 └── smoke-admin.mjs        后台管理冒烟
+
+server/                    Go 后端 v0.1
+├── cmd/api/               入口
+├── internal/              API / store / auth / payment / events
+├── Dockerfile
+└── docker-compose.yml
+
+docs/
+├── API.md                 接口文档
+└── SCHEMA.md              数据库设计
+
+ROADMAP.md                 版本路线图
 ```
 
 ## 常用命令
@@ -192,24 +223,32 @@ npm run build:mp-weixin  # 微信小程序生产构建
 npm run type-check       # TypeScript / Vue 模板类型检查
 npm run smoke            # Playwright 冒烟测试（需先启动 dev:h5）
 npm run smoke:admin      # 菜品 / 分类 / 桌台 / 店铺设置冒烟测试
+
+cd server && go test ./...    # 后端单元测试
+cd server && go vet ./...     # 后端静态检查
+cd server && go build -o bin/api ./cmd/api
 ```
 
 冒烟测试使用本机 Chrome，`smoke` 覆盖「点餐 → 下单 → 商家接单 → 上菜 → 结账 → 清台 → 先付 → 呼叫服务员」完整链路；`smoke:admin` 覆盖后台增删改与数据重置。截图输出到系统临时目录。
 
 ## 已知限制
 
-- 无登录、无角色鉴权，商家入口对所有人可见（演示需要）
-- 支付为模拟，支付宝未接入
-- 跨设备数据不互通、无实时推送（同浏览器用 2 秒轮询模拟）
+- 前端仍是本地 mock，未接入 Go 后端；商家入口在演示模式无鉴权
+- Go 后端已有 admin JWT，但只有初始账号，没有角色细分
+- 支付为模拟（前端 mock + 后端 mock），支付宝未接入
+- 前端演示模式跨设备不互通；接入后端后可跨设备，实时能力由 SSE 提供
 - 菜品图片在演示环境会压缩成 base64 存本地；正式环境应改为对象存储并保存 URL
+- Docker 配置未在当前环境验证
 - H5 字体大小设置不作用于小程序端；小程序请使用微信系统字体缩放
 - 无后厨 KDS、打印小票、优惠券、会员、发票、退款审核
 - 微信小程序扫码依赖真机或开发者工具模拟
 
 ## 后续路线
 
-1. **M7 后端**：Node/NestJS 或微信云开发 + 数据库，提供菜品、桌台、会话、订单、支付回调 API；替换 `src/services/` 中的本地数据实现。
-2. **真实微信支付**：按 `src/services/payment/README.md` 接入。
-3. **支付宝**：小程序 `my.tradePay` / H5 收银台。
-4. **实时能力**：WebSocket 或云开发数据库 watch，替代轮询。
-5. **运营能力**：对象存储图片上传、优惠、会员、发票、后厨打印。
+完整版本计划见 [`ROADMAP.md`](ROADMAP.md)。
+
+1. **v0.2 前端接入**：替换 localStorage mock，接 Go API + SSE
+2. **v0.3 真实支付**：微信登录、JSAPI 支付、回调、退款、对账
+3. **v0.4 生产化**：对象存储、RBAC、审计、备份、监控、Docker 部署、备案
+4. **v0.5 实时增强**：Redis pub/sub、WebSocket、后厨 KDS、打印
+5. **v0.6 多店与支付宝**：多租户、会员、支付宝支付
