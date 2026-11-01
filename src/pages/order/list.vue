@@ -5,12 +5,24 @@ import OrderStatusTag from '@/components/OrderStatusTag.vue'
 import { useLiveRefresh } from '@/composables/useLiveRefresh'
 import { PAY_STATUS_LABEL } from '@/types'
 import { formatDateTime, formatPrice, todayStart } from '@/utils/format'
+import { useCartStore } from '@/stores/cart'
+import { USE_API } from '@/services/runtimeConfig'
+import { loadSessionDetail } from '@/services/appService'
 
-useLiveRefresh(3000)
+const cart = useCartStore()
 
-const customerOrders = computed(() =>
-  db.orders.filter((order) => !order.id.startsWith('o_demo_')),
-)
+useLiveRefresh(3000, async () => {
+  if (cart.sessionId) await loadSessionDetail(cart.sessionId)
+})
+
+const customerOrders = computed(() => {
+  if (USE_API) {
+    return cart.sessionId
+      ? db.orders.filter((order) => order.sessionId === cart.sessionId)
+      : []
+  }
+  return db.orders.filter((order) => !order.id.startsWith('o_demo_'))
+})
 
 const orders = computed(() =>
   customerOrders.value
@@ -21,7 +33,8 @@ const orders = computed(() =>
 const todayStats = computed(() => {
   const start = todayStart()
   const list = customerOrders.value.filter(
-    (order) => order.createdAt >= start && order.status !== 'cancelled',
+    (order) =>
+      order.status !== 'cancelled' && (USE_API || order.createdAt >= start),
   )
   return {
     count: list.length,
@@ -42,11 +55,11 @@ function goHome() {
   <view class="page customer-page list-page">
     <view class="list-hero">
       <view class="hero-left">
-        <text class="hero-label">今日订单</text>
+        <text class="hero-label">{{ USE_API ? '本桌订单' : '今日订单' }}</text>
         <text class="hero-value">{{ todayStats.count }} 单</text>
       </view>
       <view class="hero-right">
-        <text class="hero-label">今日消费</text>
+        <text class="hero-label">{{ USE_API ? '本桌消费' : '今日消费' }}</text>
         <text class="hero-value">¥{{ formatPrice(todayStats.amount) }}</text>
       </view>
       <view class="hero-deco">🧾</view>

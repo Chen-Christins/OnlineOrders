@@ -70,6 +70,15 @@ func (s *Server) createSession(w http.ResponseWriter, r *http.Request) {
 	writeData(w, http.StatusOK, detail)
 }
 
+func (s *Server) getActiveSession(w http.ResponseWriter, r *http.Request) {
+	detail, err := s.store.GetActiveSessionByTable(r.Context(), r.URL.Query().Get("tableNo"))
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeData(w, http.StatusOK, detail)
+}
+
 func (s *Server) getSession(w http.ResponseWriter, r *http.Request) {
 	detail, err := s.store.GetSessionDetail(r.Context(), r.PathValue("id"))
 	if err != nil {

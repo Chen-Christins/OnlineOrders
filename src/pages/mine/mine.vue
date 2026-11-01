@@ -3,11 +3,21 @@ import { computed } from 'vue'
 import { db, resetDb } from '@/services/db'
 import FontSizePicker from '@/components/FontSizePicker.vue'
 import { useCartStore } from '@/stores/cart'
-import { calcSessionBill, findSession } from '@/services/sessionService'
+import {
+  calcSessionBill,
+  findSession,
+  loadSessionDetail,
+} from '@/services/appService'
+import { useLiveRefresh } from '@/composables/useLiveRefresh'
+import { USE_API } from '@/services/runtimeConfig'
 import { formatPrice } from '@/utils/format'
 import { SESSION_STATUS_LABEL } from '@/types'
 
 const cart = useCartStore()
+
+useLiveRefresh(4000, async () => {
+  if (cart.sessionId) await loadSessionDetail(cart.sessionId)
+})
 
 const currentSession = computed(() =>
   cart.sessionId ? findSession(cart.sessionId) : undefined,
@@ -20,9 +30,14 @@ const bill = computed(() =>
     ? calcSessionBill(currentSession.value.id)
     : { total: 0, paid: 0, unpaid: 0 },
 )
-const orderCount = computed(
-  () => db.orders.filter((order) => !order.id.startsWith('o_demo_')).length,
-)
+const orderCount = computed(() => {
+  if (USE_API) {
+    return currentSession.value
+      ? db.orders.filter((order) => order.sessionId === currentSession.value!.id).length
+      : 0
+  }
+  return db.orders.filter((order) => !order.id.startsWith('o_demo_')).length
+})
 
 function goOrderList() {
   uni.navigateTo({ url: '/pages/order/list' })
@@ -149,7 +164,7 @@ function showAbout() {
     </view>
 
     <view class="card menu-card">
-      <view class="menu-row" @tap="resetDemo">
+      <view v-if="!USE_API" class="menu-row" @tap="resetDemo">
         <text class="menu-icon">♻️</text>
         <view class="grow">
           <view class="menu-title">重置演示数据</view>

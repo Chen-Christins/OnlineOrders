@@ -3,10 +3,12 @@ import { computed, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { db } from '@/services/db'
 import {
+  addServiceCall,
   cancelOrderByCustomer,
   findOrder,
-} from '@/services/orderService'
-import { addServiceCall, findSession } from '@/services/sessionService'
+  findSession,
+  loadOrderDetail,
+} from '@/services/appService'
 import { useLiveRefresh } from '@/composables/useLiveRefresh'
 import {
   ORDER_STATUS_LABEL,
@@ -19,7 +21,10 @@ import { formatDateTime, formatPrice } from '@/utils/format'
 
 const orderId = ref('')
 
-useLiveRefresh(2000)
+useLiveRefresh(2000, () => {
+  if (!orderId.value) return Promise.resolve()
+  return loadOrderDetail(orderId.value)
+})
 
 const order = computed(() => (orderId.value ? findOrder(orderId.value) : undefined))
 const session = computed(() =>
@@ -128,10 +133,10 @@ function addMore() {
   })
 }
 
-function callService() {
+async function callService() {
   if (!session.value) return
   try {
-    addServiceCall(session.value.id, 'service', '顾客在订单详情呼叫服务员')
+    await addServiceCall(session.value.id, 'service', '顾客在订单详情呼叫服务员')
     uni.showToast({ title: '已呼叫服务员', icon: 'none' })
   } catch (error) {
     uni.showToast({
@@ -147,10 +152,10 @@ function cancelOrder() {
     title: '取消订单',
     content: '确定取消这笔订单吗？已支付金额将模拟退回。',
     confirmColor: '#D94A3D',
-    success: (res) => {
+    success: async (res) => {
       if (!res.confirm || !order.value) return
       try {
-        cancelOrderByCustomer(order.value.id)
+        await cancelOrderByCustomer(order.value.id)
         uni.showToast({ title: '订单已取消', icon: 'none' })
       } catch (error) {
         uni.showToast({

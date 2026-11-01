@@ -5,9 +5,10 @@ import {
   addServiceCall,
   calcSessionBill,
   findSession,
+  loadSessionDetail,
   requestCheckout,
   sessionOrders,
-} from '@/services/sessionService'
+} from '@/services/appService'
 import { useLiveRefresh } from '@/composables/useLiveRefresh'
 import OrderStatusTag from '@/components/OrderStatusTag.vue'
 import { PAY_STATUS_LABEL, SESSION_STATUS_LABEL as STATUS_LABEL } from '@/types'
@@ -15,7 +16,10 @@ import { elapsedText, formatDateTime, formatPrice } from '@/utils/format'
 
 const sessionId = ref('')
 
-useLiveRefresh(2000)
+useLiveRefresh(2000, () => {
+  if (!sessionId.value) return Promise.resolve()
+  return loadSessionDetail(sessionId.value)
+})
 
 const session = computed(() => (sessionId.value ? findSession(sessionId.value) : undefined))
 const orders = computed(() =>
@@ -53,10 +57,10 @@ function goPay() {
   uni.navigateTo({ url: `/pages/order/pay?sessionId=${session.value.id}` })
 }
 
-function callWaiter() {
+async function callWaiter() {
   if (!session.value) return
   try {
-    addServiceCall(session.value.id, 'service', '顾客呼叫服务员')
+    await addServiceCall(session.value.id, 'service', '顾客呼叫服务员')
     uni.showToast({ title: '已呼叫服务员', icon: 'none' })
   } catch (error) {
     uni.showToast({
@@ -66,10 +70,10 @@ function callWaiter() {
   }
 }
 
-function askCheckout() {
+async function askCheckout() {
   if (!session.value) return
   try {
-    requestCheckout(session.value.id, '顾客请求服务员到桌结账')
+    await requestCheckout(session.value.id, '顾客请求服务员到桌结账')
     uni.showToast({ title: '已通知服务员', icon: 'none' })
   } catch (error) {
     uni.showToast({

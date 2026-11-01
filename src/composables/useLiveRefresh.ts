@@ -1,14 +1,20 @@
 import { onMounted, onUnmounted } from 'vue'
 import { onHide, onShow } from '@dcloudio/uni-app'
-import { initDb, refreshDb } from '@/services/db'
+import { initDb } from '@/services/db'
+
+type Loader = () => Promise<unknown> | unknown
 
 /**
- * 本地 mock 模式的“准实时”刷新：
- * 同一浏览器里顾客端和商家端共享 localStorage，
- * 定时比对 updatedAt 即可拿到另一端的改动。
+ * 页面数据刷新：
+ * - 进入页面立即执行一次
+ * - 定时执行 loader
+ * - 页面重新显示时恢复轮询
+ *
+ * 真实数据模式下 loader 调用 API；mock 模式下 loader 内部刷新本地存储缓存。
  */
-export function useLiveRefresh(interval = 2000) {
+export function useLiveRefresh(interval = 2000, loader?: Loader) {
   let timer: ReturnType<typeof setInterval> | null = null
+  let running = false
 
   const stop = () => {
     if (timer) {
@@ -17,12 +23,25 @@ export function useLiveRefresh(interval = 2000) {
     }
   }
 
+  const run = async () => {
+    if (!loader || running) return
+    running = true
+    try {
+      await loader()
+    } catch (error) {
+      console.warn('[refresh] 数据刷新失败', error)
+    } finally {
+      running = false
+    }
+  }
+
   const start = () => {
     initDb()
-    refreshDb()
     stop()
+    if (!loader) return
+    void run()
     timer = setInterval(() => {
-      refreshDb()
+      void run()
     }, interval)
   }
 
@@ -33,5 +52,5 @@ export function useLiveRefresh(interval = 2000) {
   onHide(stop)
   onUnmounted(stop)
 
-  return { refresh: refreshDb, start, stop }
+  return { refresh: run, start, stop }
 }

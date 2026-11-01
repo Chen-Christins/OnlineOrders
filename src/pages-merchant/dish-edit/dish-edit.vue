@@ -3,10 +3,13 @@ import { computed, reactive, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { db } from '@/services/db'
 import {
+  createDish,
   createDishId,
   deleteDish,
-  saveDish,
-} from '@/services/adminService'
+  loadAdminMenu,
+  updateDish,
+} from '@/services/appService'
+import { requireStaff } from '@/services/auth'
 import type { Dish, SpecGroup } from '@/types'
 import { makeId } from '@/utils/id'
 import { pickDishImage } from '@/utils/image'
@@ -133,7 +136,7 @@ function setGroupType(group: FormGroup, type: 'single' | 'multi') {
   group.max = type === 'single' ? 1 : group.max && group.max !== 1 ? group.max : 3
 }
 
-function save() {
+async function save() {
   if (!form.name.trim()) {
     uni.showToast({ title: '请填写菜品名称', icon: 'none' })
     return
@@ -195,9 +198,20 @@ function save() {
     sort: nextSort,
   }
 
-  saveDish(dish)
-  uni.showToast({ title: '已保存', icon: 'success' })
-  setTimeout(() => uni.navigateBack(), 500)
+  try {
+    if (isEdit.value) {
+      await updateDish(dish)
+    } else {
+      await createDish(dish)
+    }
+    uni.showToast({ title: '已保存', icon: 'success' })
+    setTimeout(() => uni.navigateBack(), 500)
+  } catch (error) {
+    uni.showToast({
+      title: error instanceof Error ? error.message : '保存失败',
+      icon: 'none',
+    })
+  }
 }
 
 function removeDish() {
@@ -206,18 +220,38 @@ function removeDish() {
     title: '删除菜品',
     content: '删除后顾客将无法看到该菜品，确定继续吗？',
     confirmColor: '#D94A3D',
-    success: (res) => {
+    success: async (res) => {
       if (!res.confirm) return
-      deleteDish(editingId.value)
-      uni.showToast({ title: '已删除', icon: 'none' })
-      setTimeout(() => uni.navigateBack(), 500)
+      try {
+        await deleteDish(editingId.value)
+        uni.showToast({ title: '已删除', icon: 'none' })
+        setTimeout(() => uni.navigateBack(), 500)
+      } catch (error) {
+        uni.showToast({
+          title: error instanceof Error ? error.message : '删除失败',
+          icon: 'none',
+        })
+      }
     },
   })
 }
 
 onLoad((query: any) => {
+  if (!requireStaff()) return
   const id = String(query?.id || '')
   editingId.value = id
+  void bootstrap(id, String(query?.categoryId || ''))
+})
+
+async function bootstrap(id: string, categoryId: string) {
+  try {
+    await loadAdminMenu()
+  } catch (error) {
+    uni.showToast({
+      title: error instanceof Error ? error.message : '加载菜品失败',
+      icon: 'none',
+    })
+  }
 
   if (id) {
     const dish = db.dishes.find((item) => item.id === id)
@@ -240,12 +274,10 @@ onLoad((query: any) => {
     return
   }
 
-  const categoryId = String(query?.categoryId || '')
-  form.categoryId =
-    categories.value.some((item) => item.id === categoryId)
-      ? categoryId
-      : categories.value[0]?.id || ''
-})
+  form.categoryId = categories.value.some((item) => item.id === categoryId)
+    ? categoryId
+    : categories.value[0]?.id || ''
+}
 </script>
 
 <template>

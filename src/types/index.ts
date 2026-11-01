@@ -128,6 +128,8 @@ export interface TableInfo {
   no: string
   seats: number
   zone: string
+  /** 仅 API 列表返回：该桌是否有进行中的会话 */
+  active?: boolean
 }
 
 export interface ServiceCall {
@@ -152,6 +154,30 @@ export interface StoreConfig {
   serviceCallEnabled: boolean
 }
 
+export interface PaymentResult {
+  success: boolean
+  transactionId?: string
+  message?: string
+}
+
+export interface DashboardStats {
+  revenue: number
+  todayOrders: number
+  pendingAccept: number
+  cooking: number
+  activeTables: number
+  settlingTables: number
+  unpaid: number
+  pendingCalls: number
+}
+
+export interface StaffUser {
+  id: string
+  username: string
+  name: string
+  role: string
+}
+
 export interface Database {
   schemaVersion: number
   updatedAt: number
@@ -163,6 +189,7 @@ export interface Database {
   sessions: TableSession[]
   orders: Order[]
   serviceCalls: ServiceCall[]
+  dashboard?: DashboardStats
 }
 
 export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {

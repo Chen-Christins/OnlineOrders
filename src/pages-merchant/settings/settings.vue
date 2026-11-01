@@ -1,17 +1,22 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
+import { onLoad } from '@dcloudio/uni-app'
 import { db, resetDb } from '@/services/db'
 import {
   addTable,
+  loadAdminSettings,
   removeTable,
   updateConfig,
   updateTable,
-} from '@/services/adminService'
+} from '@/services/appService'
+import { currentStaff, requireStaff, staffLogout } from '@/services/auth'
+import { USE_API } from '@/services/runtimeConfig'
 import type { TableInfo } from '@/types'
 import { useCartStore } from '@/stores/cart'
 import FontSizePicker from '@/components/FontSizePicker.vue'
 
 const cart = useCartStore()
+const staff = currentStaff()
 
 const form = reactive({
   name: db.config.name,
@@ -65,22 +70,29 @@ function onServiceCallChange(event: any) {
   form.serviceCallEnabled = !!event.detail.value
 }
 
-function save() {
+async function save() {
   if (!form.name.trim()) {
     uni.showToast({ title: '店铺名称不能为空', icon: 'none' })
     return
   }
-  updateConfig({
-    name: form.name.trim(),
-    slogan: form.slogan.trim(),
-    notice: form.notice.trim(),
-    businessHours: form.businessHours.trim(),
-    phone: form.phone.trim(),
-    address: form.address.trim(),
-    payTiming: form.payTiming,
-    serviceCallEnabled: form.serviceCallEnabled,
-  })
-  uni.showToast({ title: '设置已保存', icon: 'success' })
+  try {
+    await updateConfig({
+      name: form.name.trim(),
+      slogan: form.slogan.trim(),
+      notice: form.notice.trim(),
+      businessHours: form.businessHours.trim(),
+      phone: form.phone.trim(),
+      address: form.address.trim(),
+      payTiming: form.payTiming,
+      serviceCallEnabled: form.serviceCallEnabled,
+    })
+    uni.showToast({ title: '设置已保存', icon: 'success' })
+  } catch (error) {
+    uni.showToast({
+      title: error instanceof Error ? error.message : '保存失败',
+      icon: 'none',
+    })
+  }
 }
 
 function startEditTable(table: TableInfo) {
@@ -94,9 +106,9 @@ function cancelEditTable() {
   editingTableNo.value = ''
 }
 
-function saveEditTable() {
+async function saveEditTable() {
   try {
-    updateTable(editingTableNo.value, {
+    await updateTable(editingTableNo.value, {
       no: tableDraft.no,
       seats: Number(tableDraft.seats) || 4,
       zone: tableDraft.zone,
@@ -111,9 +123,9 @@ function saveEditTable() {
   }
 }
 
-function handleAddTable() {
+async function handleAddTable() {
   try {
-    addTable({
+    await addTable({
       no: newTable.no,
       seats: Number(newTable.seats) || 4,
       zone: newTable.zone || '大厅',
@@ -137,10 +149,10 @@ function handleRemoveTable(no: string) {
     title: '删除桌台',
     content: `确定删除 ${no} 桌吗？删除后对应桌码将失效。`,
     confirmColor: '#D94A3D',
-    success: (res) => {
+    success: async (res) => {
       if (!res.confirm) return
       try {
-        removeTable(no)
+        await removeTable(no)
         uni.showToast({ title: '已删除', icon: 'none' })
       } catch (error) {
         uni.showToast({
@@ -152,7 +164,37 @@ function handleRemoveTable(no: string) {
   })
 }
 
+async function hydrate() {
+  try {
+    await loadAdminSettings()
+    Object.assign(form, {
+      name: db.config.name,
+      slogan: db.config.slogan,
+      notice: db.config.notice,
+      businessHours: db.config.businessHours,
+      phone: db.config.phone,
+      address: db.config.address,
+      payTiming: db.config.payTiming,
+      serviceCallEnabled: db.config.serviceCallEnabled,
+    })
+  } catch (error) {
+    uni.showToast({
+      title: error instanceof Error ? error.message : '加载设置失败',
+      icon: 'none',
+    })
+  }
+}
+
+onLoad(() => {
+  if (!requireStaff()) return
+  void hydrate()
+})
+
 function resetDemo() {
+  if (USE_API) {
+    uni.showToast({ title: '后端模式请在数据库侧重置', icon: 'none' })
+    return
+  }
   uni.showModal({
     title: '重置演示数据',
     content: '将恢复初始菜品、桌台和示例订单，所有本地数据会被清空。',
@@ -255,7 +297,7 @@ function resetDemo() {
         <input
           v-model="newTable.no"
           class="input table-no-input"
-          maxlength="4"
+          maxlength="8"
           placeholder="A07"
         />
         <input
@@ -285,7 +327,7 @@ function resetDemo() {
               <input
                 v-model="tableDraft.no"
                 class="input edit-no"
-                maxlength="4"
+                maxlength="8"
                 placeholder="桌号"
               />
               <input
@@ -330,6 +372,18 @@ function resetDemo() {
       </view>
     </view>
 
+    <view v-if="USE_API" class="card">
+      <view class="row between">
+        <view>
+          <view class="section-title no-margin">商家账号</view>
+          <view class="small muted" style="margin-top: 4rpx">
+            {{ staff?.name || staff?.username || '已登录' }} · 退出后需重新登录
+          </view>
+        </view>
+        <view class="logout-btn" @tap="staffLogout">退出登录</view>
+      </view>
+    </view>
+
     <view class="card pay-note">
       <view class="pay-note-title">关于真实支付</view>
       <view class="pay-note-text">
@@ -338,7 +392,7 @@ function resetDemo() {
       </view>
     </view>
 
-    <view class="card danger-card">
+    <view v-if="!USE_API" class="card danger-card">
       <view class="danger-title">重置演示数据</view>
       <view class="danger-desc">恢复初始菜品、桌台和示例订单，清空本地数据。</view>
       <view class="danger-btn" @tap="resetDemo">重置全部数据</view>
@@ -643,6 +697,19 @@ function resetDemo() {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+.logout-btn {
+  flex-shrink: 0;
+  height: 64rpx;
+  padding: 0 24rpx;
+  border-radius: 999rpx;
+  background: #f6f1ed;
+  color: $text-2;
+  font-size: 22rpx;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
 }
 
 .save-bar {

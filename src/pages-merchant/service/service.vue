@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { onLoad } from '@dcloudio/uni-app'
 import MerchantNav from '@/components/MerchantNav.vue'
 import { db } from '@/services/db'
-import { markCallDone } from '@/services/sessionService'
+import { loadAdminCalls, markServiceCallDone } from '@/services/appService'
+import { requireStaff } from '@/services/auth'
 import { useLiveRefresh } from '@/composables/useLiveRefresh'
 import { formatDateTime, timeAgo } from '@/utils/format'
 
@@ -10,7 +12,7 @@ type TabKey = 'pending' | 'done' | 'all'
 
 const activeTab = ref<TabKey>('pending')
 
-useLiveRefresh(2000)
+useLiveRefresh(2000, () => loadAdminCalls('all'))
 
 const tabs: Array<{ key: TabKey; label: string }> = [
   { key: 'pending', label: '待处理' },
@@ -32,10 +34,21 @@ const calls = computed(() => {
   return list.sort((a, b) => b.createdAt - a.createdAt)
 })
 
-function handleDone(callId: string) {
-  markCallDone(callId)
-  uni.showToast({ title: '已处理', icon: 'none' })
+async function handleDone(callId: string) {
+  try {
+    await markServiceCallDone(callId)
+    uni.showToast({ title: '已处理', icon: 'none' })
+  } catch (error) {
+    uni.showToast({
+      title: error instanceof Error ? error.message : '操作失败',
+      icon: 'none',
+    })
+  }
 }
+
+onLoad(() => {
+  requireStaff()
+})
 </script>
 
 <template>

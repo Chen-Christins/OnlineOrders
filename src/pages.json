@@ -70,6 +70,12 @@
       "root": "pages-merchant",
       "pages": [
         {
+          "path": "login/login",
+          "style": {
+            "navigationBarTitleText": "商家登录"
+          }
+        },
+        {
           "path": "dashboard/dashboard",
           "style": {
             "navigationBarTitleText": "商家工作台"

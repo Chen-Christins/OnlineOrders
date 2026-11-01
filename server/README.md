@@ -2,7 +2,7 @@
 
 堂食扫码点餐系统的 Go API 首版。与现有 uni-app 前端共享同一套领域模型：桌台会话、多轮加菜、先付/后付、接单/上菜/结账/清台、服务呼叫。
 
-> 当前状态：**后端 v0.1 已完成，前端仍使用本地 mock 数据**。前端切换到 API 是路线图 v0.2 的内容。
+> 当前状态：**后端 v0.1 已完成，前端已完成核心 API 接入**（登录、菜单、桌台、下单、支付、商家管理），可通过 `VITE_USE_API=false` 回退本地 mock。
 
 ## 技术栈
 
@@ -59,15 +59,22 @@
 
 - Go 1.26+
 - PostgreSQL 16+（本地或远程）
-- 创建数据库：
+- 创建数据库和账号：
 
 ```bash
-createdb online_orders
-# 或者
-psql -c 'CREATE DATABASE online_orders;'
+psql -d postgres -c "CREATE ROLE orders LOGIN PASSWORD 'orders';"
+createdb -O orders online_orders
 ```
 
+如果使用已有账号，修改 `DATABASE_URL` 即可。
+
 ### 启动
+
+macOS Homebrew 启动 PostgreSQL：
+
+```bash
+brew services start postgresql@16
+```
 
 ```bash
 cd server
@@ -205,10 +212,10 @@ server/
 
 ## 当前限制
 
-- 前端尚未接入 API，仍使用 localStorage mock
-- 没有真实微信支付；微信 Provider 为占位
+- 前端核心流程已接入 API；SSE 实时订阅、跨会话历史订单尚未接入
+- 没有真实微信支付；微信 Provider 为占位，当前为后端 mock 支付
 - 没有菜品图片上传；目前接受 `imageUrl`
-- 没有员工角色细分（目前只有 admin 种子账号）
+- 没有员工角色细分（目前只有 admin 种子账号，登录态已接入）
 - SSE 是进程内 Hub，多实例部署需要 Redis pub/sub
 - Docker 配置未在当前环境验证
 - 未做限流、审计、备份、监控

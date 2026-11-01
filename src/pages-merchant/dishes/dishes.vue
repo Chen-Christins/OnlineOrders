@@ -1,17 +1,20 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { onLoad } from '@dcloudio/uni-app'
 import MerchantNav from '@/components/MerchantNav.vue'
 import { db } from '@/services/db'
 import {
+  loadAdminMenu,
   toggleDishOnline,
   toggleDishSoldOut,
-} from '@/services/adminService'
+} from '@/services/appService'
+import { requireStaff } from '@/services/auth'
 import { useLiveRefresh } from '@/composables/useLiveRefresh'
 import { formatPrice } from '@/utils/format'
 
 const activeCategoryId = ref('all')
 
-useLiveRefresh(3000)
+useLiveRefresh(3000, loadAdminMenu)
 
 const categories = computed(() =>
   db.categories.slice().sort((a, b) => a.sort - b.sort),
@@ -65,23 +68,41 @@ function goCategories() {
   uni.navigateTo({ url: '/pages-merchant/categories/categories' })
 }
 
-function handleOnline(id: string) {
-  toggleDishOnline(id)
-  const dish = db.dishes.find((item) => item.id === id)
-  uni.showToast({
-    title: dish?.status === 'on' ? '已上架' : '已下架',
-    icon: 'none',
-  })
+async function handleOnline(id: string) {
+  try {
+    await toggleDishOnline(id)
+    const dish = db.dishes.find((item) => item.id === id)
+    uni.showToast({
+      title: dish?.status === 'on' ? '已上架' : '已下架',
+      icon: 'none',
+    })
+  } catch (error) {
+    uni.showToast({
+      title: error instanceof Error ? error.message : '操作失败',
+      icon: 'none',
+    })
+  }
 }
 
-function handleSoldOut(id: string) {
-  toggleDishSoldOut(id)
-  const dish = db.dishes.find((item) => item.id === id)
-  uni.showToast({
-    title: dish?.soldOut ? '已标记售罄' : '已恢复供应',
-    icon: 'none',
-  })
+async function handleSoldOut(id: string) {
+  try {
+    await toggleDishSoldOut(id)
+    const dish = db.dishes.find((item) => item.id === id)
+    uni.showToast({
+      title: dish?.soldOut ? '已标记售罄' : '已恢复供应',
+      icon: 'none',
+    })
+  } catch (error) {
+    uni.showToast({
+      title: error instanceof Error ? error.message : '操作失败',
+      icon: 'none',
+    })
+  }
 }
+
+onLoad(() => {
+  requireStaff()
+})
 </script>
 
 <template>

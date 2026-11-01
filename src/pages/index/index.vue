@@ -3,12 +3,13 @@ import { computed, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { db } from '@/services/db'
 import { useLiveRefresh } from '@/composables/useLiveRefresh'
+import { loadPublicData } from '@/services/appService'
 
 const selectedTable = ref('')
 const tables = computed(() => db.tables)
 const config = computed(() => db.config)
 
-useLiveRefresh(3000)
+useLiveRefresh(3000, loadPublicData)
 
 function sessionOf(tableNo: string) {
   return db.sessions.find((s) => s.tableNo === tableNo && s.status !== 'closed')
@@ -16,9 +17,12 @@ function sessionOf(tableNo: string) {
 
 function statusText(tableNo: string) {
   const session = sessionOf(tableNo)
-  if (!session) return ''
-  if (session.status === 'settling') return '待结账'
-  return '使用中'
+  if (session) {
+    return session.status === 'settling' ? '待结账' : '使用中'
+  }
+  return tables.value.find((table) => table.no === tableNo)?.active
+    ? '使用中'
+    : ''
 }
 
 function startOrder() {

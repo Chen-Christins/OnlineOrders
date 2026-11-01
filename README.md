@@ -1,6 +1,6 @@
 # 小满食堂 · 堂食扫码点餐
 
-基于 **uni-app + Vue 3 + TypeScript** 的堂食扫码点餐系统，一套代码可构建 **微信小程序** 和 **H5**。包含顾客点餐端与商家管理端，首版使用本地模拟数据，无需后端即可完整体验。
+基于 **uni-app + Vue 3 + TypeScript** 的堂食扫码点餐系统，一套代码可构建 **微信小程序** 和 **H5**。包含顾客点餐端与商家管理端，默认使用 Go + PostgreSQL 后端，也保留无需后端的本地演示模式。
 
 ## 功能
 
@@ -32,14 +32,42 @@
 | 状态管理 | Pinia |
 | 构建 | Vite 5 |
 | 样式 | SCSS + rpx + 设计令牌 |
-| 前端数据 | 本地 mock + `uni.setStorageSync`（当前演示模式） |
+| 前端数据 | 默认 Go API；可切换本地 mock |
 | 后端 | Go 1.26 + `net/http` + PostgreSQL + pgx |
 | 后端能力 | JWT、SSE、服务端计价、支付抽象 |
-| 测试 | vue-tsc + Playwright + Go 单元测试 |
+| 测试 | vue-tsc + Playwright（mock + API）+ Go 单元测试 |
 
 ## 快速开始
 
-环境要求：Node.js 18+（开发使用 Node 24），npm。
+环境要求：
+
+- Node.js 18+（开发使用 Node 24）
+- Go 1.26+
+- PostgreSQL 16+
+
+前端默认使用 Go API。先启动数据库和后端：
+
+```bash
+# macOS Homebrew（如果尚未安装）
+brew install postgresql@16
+brew services start postgresql@16
+```
+
+
+```bash
+# 创建数据库和账号（首次）
+psql -d postgres -c "CREATE ROLE orders LOGIN PASSWORD 'orders';"
+createdb -O orders online_orders
+
+cd server
+export DATABASE_URL='postgres://orders:orders@localhost:5432/online_orders?sslmode=disable'
+export JWT_SECRET='dev-secret-change-me'
+go run ./cmd/api
+```
+
+后端启动后自动建表并写入菜单、桌台和 `admin/admin123` 账号。
+
+再启动前端：
 
 ```bash
 npm install
@@ -48,16 +76,38 @@ npm run dev:h5
 
 - 顾客端：<http://localhost:5173/>
 - 商家端：<http://localhost:5173/#/pages-merchant/dashboard/dashboard>
+- 商家账号：`admin` / `admin123`
+
+### 只用前端演示（不启动后端）
+
+```bash
+npm run dev:h5:mock
+```
+
+mock 模式使用 localStorage 和内置示例数据，适合没有数据库时快速看界面。
+
+## 前后端对接
+
+- 默认 `VITE_USE_API=true`，接口地址 `VITE_API_BASE_URL`，默认 `http://localhost:8080/api/v1`
+- 请求封装：`src/services/api.ts`
+- 数据适配：`src/services/apiAdapters.ts`（金额分 ↔ 元）
+- 前端缓存与加载：`src/services/apiData.ts`
+- 统一业务门面：`src/services/appService.ts`（API / mock 自动切换）
+- 商家登录态：`src/services/auth.ts`
+- 商家登录页：`src/pages-merchant/login/login.vue`
+
+切换 mock：
+
+```bash
+# .env
+VITE_USE_API=false
+```
+
+小程序开发者工具需要勾选「不校验合法域名」，或把 API 换成已备案的 HTTPS 域名。
 
 ## Go 后端（v0.1）
 
-后端代码在 `server/`，技术栈为 Go 1.26 + PostgreSQL。当前前端仍使用本地 mock，前端接入 API 属于路线图 v0.2。
-
-```bash
-cd server
-export DATABASE_URL='postgres://orders:orders@localhost:5432/online_orders?sslmode=disable'
-go run ./cmd/api
-```
+后端代码在 `server/`，技术栈为 Go 1.26 + PostgreSQL。当前前端已完成核心 API 接入（v0.2 核心），可回退 mock。
 
 - 后端说明：`server/README.md`
 - 接口文档：`docs/API.md`
@@ -86,20 +136,20 @@ npm run build:mp-weixin
 
 ## 演示流程
 
-同一浏览器打开顾客端和商家端两个标签页，数据通过 localStorage 共享，商家端每 2 秒轮询同步。
+API 模式（默认）使用 PostgreSQL 共享数据，多台设备可同时操作同一桌。
 
 1. 顾客端选择 **A03** 桌 → 开始点餐。
 2. 点「招牌红烧肉」选大份，或点「宫保鸡丁」选辣度；再点主食「米饭」。
 3. 购物车填写备注 → 去下单 → 选择「餐后结账」→ 提交订单。
-4. 商家端工作台出现 A03 待接单 → 接单 → 接单台标记已上菜。
-5. 顾客端订单详情 2 秒内同步为「菜品已上齐」。
-6. 商家端桌台 → A03「结账」（模拟现金）→「清台」，桌台回到空闲。
-7. 换 A05 体验「下单先付」：提交后进入收银台 → 模拟支付成功。
-8. 顾客端订单详情点「呼叫服务员」，商家端「服务」页收到呼叫。
-9. 菜单 → 分类管理 / 菜品编辑 / 店铺设置可修改全部数据。
-10. 数据乱了：顾客端「我的 → 重置演示数据」，或商家端「店铺设置 → 重置全部数据」。
+4. 商家端首次进入会跳转登录，使用 `admin/admin123`。
+5. 商家端工作台出现 A03 待接单 → 接单 → 接单台标记已上菜。
+6. 顾客端订单详情约 2 秒内同步为「菜品已上齐」。
+7. 商家端桌台 → A03「结账」（模拟现金）→「清台」，桌台回到空闲。
+8. 换 A05 体验「下单先付」：提交后进入收银台 → 模拟支付成功。
+9. 顾客端订单详情点「呼叫服务员」，商家端「服务」页收到呼叫。
+10. 菜单 → 分类管理 / 菜品编辑 / 店铺设置可修改全部数据。
 
-初始演示数据：A02 就餐中（2 轮，含待接单）、B01 待结账，以及两条服务呼叫；其余桌台空闲。
+mock 模式（`npm run dev:h5:mock`）仍保留之前的 A02 / B01 演示订单和「重置演示数据」。
 
 ## 桌号 / 扫码
 
@@ -122,13 +172,19 @@ http://localhost:5173/#/pages/index/index?tableNo=A03
 
 生成小程序码需要后端持有 `access_token`，不要在小程序端直接调用。
 
-## 本地数据与多人限制
+## 数据与多人协作
 
-- 数据保存在 `uni.setStorageSync`（H5 即 localStorage），刷新不丢。
-- **同一浏览器**的顾客端和商家端共享数据，可完整演示联动。
-- **不同手机之间无法共享**同一桌账单：本地 mock 没有服务端。真正多人多设备需要接入后端，见「后续路线」。
-- 数据访问集中在 `src/services/`，页面不直接操作存储，后续替换成 HTTP API 时页面改动很小。
-- 修改 `DB_SCHEMA_VERSION`（`src/mock/seed.ts`）会自动丢弃旧结构并重新生成演示数据。
+API 模式（默认）：
+
+- 菜品、桌台、会话、订单、账单、服务呼叫全部存 PostgreSQL
+- 顾客端和商家端可跨设备协作，同一桌多人扫码会合并到同一个桌台会话
+- 商家端每 2 秒轮询 API 刷新（SSE 已预留，前端实时订阅是后续优化项）
+- 购物车仍保存在本机，不跨设备同步
+
+mock 模式：
+
+- 数据保存在 `uni.setStorageSync`，只适合同一浏览器演示
+- `src/mock/seed.ts` 和 `src/services/db.ts` 保留给离线演示与 Playwright mock 测试
 
 ## H5 字号
 
@@ -144,12 +200,12 @@ H5 端支持应用内切换字号：
 
 ## 支付说明
 
-当前支付为 **本地模拟**，不会发生真实扣款：
+当前支付为 **模拟支付**，不会发生真实扣款：
 
-- `src/services/payment/index.ts` 定义 `PaymentProvider` 接口
-- `createMockProvider(method, outcome)` 支持成功 / 失败 / 取消
-- 微信支付真实接入步骤见 [`src/services/payment/README.md`](src/services/payment/README.md)
-- 支付宝入口已展示但标记「即将开放」，`requestAlipay` 为占位
+- API 模式：Go 后端 `payment.Provider` 处理，支持成功 / 失败 / 取消
+- mock 模式：前端 `createMockProvider` 模拟
+- 微信支付真实接入步骤见 [`src/services/payment/README.md`](src/services/payment/README.md) 与 `server/README.md`
+- 支付宝入口已展示但标记「即将开放」
 
 真实收款必须满足：
 
@@ -180,17 +236,24 @@ src/
 │   ├── dishes/            菜品管理
 │   ├── dish-edit/         菜品编辑（含规格）
 │   ├── categories/        分类管理
-│   └── settings/          店铺设置
+│   ├── settings/          店铺设置
+│   └── login/             商家登录
 ├── components/            菜品卡、规格弹窗、购物车栏、商家导航
 ├── stores/cart.ts         购物车状态
 ├── composables/           页面轮询同步、H5 字号缩放等组合式函数
 ├── utils/                 金额、时间、ID 格式化、图片压缩
 ├── services/
-│   ├── db.ts              本地数据读写 + 跨标签刷新
-│   ├── sessionService.ts  开台 / 账单 / 结账 / 清台 / 呼叫
-│   ├── orderService.ts    下单 / 支付 / 接单 / 上菜 / 拒单
-│   ├── adminService.ts    菜品、分类、桌台、店铺设置
-│   └── payment/           支付抽象 + mock + 接入手册
+│   ├── api.ts             HTTP 客户端 + 错误处理
+│   ├── apiAdapters.ts     后端 DTO ↔ 前端模型（分/元、日期）
+│   ├── apiData.ts         API 数据加载与缓存
+│   ├── apiSessionService.ts / apiOrderService.ts / apiAdminService.ts
+│   ├── appService.ts      API / mock 统一业务门面
+│   ├── auth.ts            商家登录态
+│   ├── db.ts              本地缓存 / mock 数据
+│   ├── sessionService.ts  mock：开台 / 账单 / 结账 / 清台 / 呼叫
+│   ├── orderService.ts    mock：下单 / 支付 / 接单 / 上菜 / 拒单
+│   ├── adminService.ts    mock：菜品、分类、桌台、店铺设置
+│   └── payment/           前端 mock 支付 + 接入手册
 ├── mock/seed.ts           示例菜品、桌台、订单
 ├── types/                 数据模型与状态文案
 ├── styles/                全局样式
@@ -216,29 +279,37 @@ ROADMAP.md                 版本路线图
 ## 常用命令
 
 ```bash
-npm run dev:h5           # H5 开发
+npm run dev:h5           # H5 开发，默认使用 Go API
+npm run dev:h5:mock      # H5 开发，使用本地 mock 数据
 npm run dev:mp-weixin    # 微信小程序开发构建
 npm run build:h5         # H5 生产构建
 npm run build:mp-weixin  # 微信小程序生产构建
 npm run type-check       # TypeScript / Vue 模板类型检查
-npm run smoke            # Playwright 冒烟测试（需先启动 dev:h5）
-npm run smoke:admin      # 菜品 / 分类 / 桌台 / 店铺设置冒烟测试
+
+# API 模式（需后端运行）
+npm run smoke:api        # 顾客 + 商家完整链路
+npm run smoke:api:admin  # 菜品 / 分类 / 桌台 / 登录 / 退出
+
+# mock 模式（需先 npm run dev:h5:mock）
+npm run smoke
+npm run smoke:admin
 
 cd server && go test ./...    # 后端单元测试
 cd server && go vet ./...     # 后端静态检查
 cd server && go build -o bin/api ./cmd/api
 ```
 
-冒烟测试使用本机 Chrome，`smoke` 覆盖「点餐 → 下单 → 商家接单 → 上菜 → 结账 → 清台 → 先付 → 呼叫服务员」完整链路；`smoke:admin` 覆盖后台增删改与数据重置。截图输出到系统临时目录。
+`smoke:api` 覆盖登录、开台、下单、接单、上菜、结账、清台、服务呼叫和先付支付；`smoke:api:admin` 覆盖菜品编辑、分类增删、桌台增删改和退出登录。
 
 ## 已知限制
 
-- 前端仍是本地 mock，未接入 Go 后端；商家入口在演示模式无鉴权
-- Go 后端已有 admin JWT，但只有初始账号，没有角色细分
+- 商家端已有 JWT 登录，但只有初始 admin 账号，没有员工角色细分
 - 支付为模拟（前端 mock + 后端 mock），支付宝未接入
-- 前端演示模式跨设备不互通；接入后端后可跨设备，实时能力由 SSE 提供
-- 菜品图片在演示环境会压缩成 base64 存本地；正式环境应改为对象存储并保存 URL
+- 前端实时刷新仍使用 2 秒轮询；后端 SSE 已就绪，前端订阅待接入
+- 顾客历史订单目前只展示当前桌台会话，跨会话历史需要设备/用户身份
+- 菜品图片在 API 模式会保存为 base64 文本；正式环境应改为对象存储并保存 URL
 - Docker 配置未在当前环境验证
+- 无优惠、会员、发票、后厨 KDS、打印
 - H5 字体大小设置不作用于小程序端；小程序请使用微信系统字体缩放
 - 无后厨 KDS、打印小票、优惠券、会员、发票、退款审核
 - 微信小程序扫码依赖真机或开发者工具模拟
@@ -247,7 +318,7 @@ cd server && go build -o bin/api ./cmd/api
 
 完整版本计划见 [`ROADMAP.md`](ROADMAP.md)。
 
-1. **v0.2 前端接入**：替换 localStorage mock，接 Go API + SSE
+1. **v0.2 前端接入**：核心已完成（API + 登录 + 轮询）；剩余 SSE 订阅、跨会话订单历史
 2. **v0.3 真实支付**：微信登录、JSAPI 支付、回调、退款、对账
 3. **v0.4 生产化**：对象存储、RBAC、审计、备份、监控、Docker 部署、备案
 4. **v0.5 实时增强**：Redis pub/sub、WebSocket、后厨 KDS、打印

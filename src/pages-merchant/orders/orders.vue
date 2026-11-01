@@ -1,9 +1,16 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { onLoad } from '@dcloudio/uni-app'
 import MerchantNav from '@/components/MerchantNav.vue'
 import OrderStatusTag from '@/components/OrderStatusTag.vue'
 import { db } from '@/services/db'
-import { acceptOrder, rejectOrder, serveOrder } from '@/services/orderService'
+import {
+  acceptOrder,
+  loadAdminOrders,
+  rejectOrder,
+  serveOrder,
+} from '@/services/appService'
+import { requireStaff } from '@/services/auth'
 import { useLiveRefresh } from '@/composables/useLiveRefresh'
 import { formatDateTime, formatPrice, timeAgo } from '@/utils/format'
 import { PAY_STATUS_LABEL } from '@/types'
@@ -12,7 +19,7 @@ type TabKey = 'pending_accept' | 'cooking' | 'served' | 'cancelled' | 'all'
 
 const activeTab = ref<TabKey>('pending_accept')
 
-useLiveRefresh(2000)
+useLiveRefresh(2000, () => loadAdminOrders('all'))
 
 const tabs: Array<{ key: TabKey; label: string }> = [
   { key: 'pending_accept', label: '待接单' },
@@ -41,9 +48,9 @@ const orders = computed(() => {
   return list.sort((a, b) => b.createdAt - a.createdAt)
 })
 
-function handleAccept(orderId: string) {
+async function handleAccept(orderId: string) {
   try {
-    acceptOrder(orderId)
+    await acceptOrder(orderId)
     uni.showToast({ title: '已接单，开始制作', icon: 'success' })
   } catch (error) {
     uni.showToast({
@@ -53,9 +60,9 @@ function handleAccept(orderId: string) {
   }
 }
 
-function handleServe(orderId: string) {
+async function handleServe(orderId: string) {
   try {
-    serveOrder(orderId)
+    await serveOrder(orderId)
     uni.showToast({ title: '已上菜', icon: 'success' })
   } catch (error) {
     uni.showToast({
@@ -70,10 +77,10 @@ function handleReject(orderId: string) {
     title: '拒单',
     content: '确定拒绝这笔订单吗？已支付金额将标记为退款。',
     confirmColor: '#D94A3D',
-    success: (res) => {
+    success: async (res) => {
       if (!res.confirm) return
       try {
-        rejectOrder(orderId, '商家拒单')
+        await rejectOrder(orderId, '商家拒单')
         uni.showToast({ title: '已拒单', icon: 'none' })
       } catch (error) {
         uni.showToast({
@@ -88,6 +95,10 @@ function handleReject(orderId: string) {
 function goTables() {
   uni.redirectTo({ url: '/pages-merchant/tables/tables' })
 }
+
+onLoad(() => {
+  requireStaff()
+})
 </script>
 
 <template>

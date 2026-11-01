@@ -12,7 +12,9 @@ import {
   addServiceCall,
   calcSessionBill,
   ensureSession,
-} from '@/services/sessionService'
+  loadPublicData,
+  loadSessionDetail,
+} from '@/services/appService'
 import { SESSION_STATUS_LABEL, type Dish, type SelectedOption } from '@/types'
 import { formatPrice } from '@/utils/format'
 
@@ -24,7 +26,11 @@ const specVisible = ref(false)
 const activeDish = ref<Dish | null>(null)
 const cartSheetVisible = ref(false)
 
-useLiveRefresh(2500)
+useLiveRefresh(2500, async () => {
+  if (!sessionId.value) return
+  await loadPublicData()
+  await loadSessionDetail(sessionId.value)
+})
 
 const config = computed(() => db.config)
 const session = computed(() =>
@@ -125,10 +131,10 @@ function goMine() {
   uni.navigateTo({ url: '/pages/mine/mine' })
 }
 
-function callService() {
+async function callService() {
   if (!session.value) return
   try {
-    addServiceCall(session.value.id, 'service', '顾客在点餐页呼叫服务员')
+    await addServiceCall(session.value.id, 'service', '顾客在点餐页呼叫服务员')
     uni.showToast({ title: '已呼叫服务员', icon: 'none' })
   } catch (error) {
     uni.showToast({
@@ -147,11 +153,16 @@ onLoad((query: any) => {
     return
   }
   tableNo.value = no
+  void bootstrap(no, String(query?.sessionId || ''))
+})
+
+async function bootstrap(no: string, requestedSession: string) {
   try {
-    const target = ensureSession(no)
+    const target = await ensureSession(no)
     sessionId.value = target.id
     cart.bind(no, target.id)
-    if (query?.sessionId && query.sessionId !== target.id) {
+    await loadPublicData()
+    if (requestedSession && requestedSession !== target.id) {
       uni.showToast({ title: '已切换到当前用餐会话', icon: 'none' })
     }
   } catch (error) {
@@ -161,7 +172,7 @@ onLoad((query: any) => {
     })
     uni.redirectTo({ url: '/pages/index/index' })
   }
-})
+}
 </script>
 
 <template>

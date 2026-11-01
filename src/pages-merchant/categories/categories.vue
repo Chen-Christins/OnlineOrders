@@ -1,17 +1,20 @@
 <script setup lang="ts">
 import { computed, reactive } from 'vue'
+import { onLoad } from '@dcloudio/uni-app'
 import MerchantNav from '@/components/MerchantNav.vue'
 import { db } from '@/services/db'
 import {
   addCategory,
+  loadAdminMenu,
   moveCategory,
   removeCategory,
   saveCategory,
-} from '@/services/adminService'
+} from '@/services/appService'
+import { requireStaff } from '@/services/auth'
 import { useLiveRefresh } from '@/composables/useLiveRefresh'
 import type { Category } from '@/types'
 
-useLiveRefresh(3000)
+useLiveRefresh(3000, loadAdminMenu)
 
 const newCategory = reactive({ name: '', icon: '🍽️' })
 
@@ -23,9 +26,9 @@ function dishCount(categoryId: string) {
   return db.dishes.filter((dish) => dish.categoryId === categoryId).length
 }
 
-function handleAdd() {
+async function handleAdd() {
   try {
-    addCategory(newCategory.name, newCategory.icon)
+    await addCategory(newCategory.name, newCategory.icon)
     newCategory.name = ''
     newCategory.icon = '🍽️'
     uni.showToast({ title: '分类已添加', icon: 'success' })
@@ -37,20 +40,38 @@ function handleAdd() {
   }
 }
 
-function persistCategory(category: Category) {
+async function persistCategory(category: Category) {
   if (!category.name.trim()) {
     category.name = '未命名分类'
   }
-  saveCategory({
-    ...category,
-    name: category.name.trim(),
-    icon: category.icon || '🍽️',
-  })
+  try {
+    await saveCategory({
+      ...category,
+      name: category.name.trim(),
+      icon: category.icon || '🍽️',
+    })
+  } catch (error) {
+    uni.showToast({
+      title: error instanceof Error ? error.message : '保存失败',
+      icon: 'none',
+    })
+  }
 }
 
-function move(category: Category, direction: -1 | 1) {
-  moveCategory(category.id, direction)
+async function move(category: Category, direction: -1 | 1) {
+  try {
+    await moveCategory(category.id, direction)
+  } catch (error) {
+    uni.showToast({
+      title: error instanceof Error ? error.message : '排序失败',
+      icon: 'none',
+    })
+  }
 }
+
+onLoad(() => {
+  requireStaff()
+})
 
 function handleDelete(category: Category) {
   if (dishCount(category.id) > 0) {
@@ -61,10 +82,10 @@ function handleDelete(category: Category) {
     title: '删除分类',
     content: `确定删除「${category.name}」吗？`,
     confirmColor: '#D94A3D',
-    success: (res) => {
+    success: async (res) => {
       if (!res.confirm) return
       try {
-        removeCategory(category.id)
+        await removeCategory(category.id)
         uni.showToast({ title: '已删除', icon: 'none' })
       } catch (error) {
         uni.showToast({

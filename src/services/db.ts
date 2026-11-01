@@ -1,11 +1,38 @@
 import { reactive } from 'vue'
 import type { Database } from '@/types'
 import { createSeedDb, DB_SCHEMA_VERSION } from '@/mock/seed'
+import { USE_API } from '@/services/runtimeConfig'
 
 export const DB_KEY = 'xiaoman_orders_db_v1'
 export const CART_KEY = 'xiaoman_orders_cart_v1'
 
-export const db = reactive<Database>(createSeedDb())
+function emptyDatabase(): Database {
+  return {
+    schemaVersion: DB_SCHEMA_VERSION,
+    updatedAt: Date.now(),
+    seq: 0,
+    config: {
+      name: '小满食堂',
+      slogan: '好好吃饭，慢慢生活',
+      notice: '',
+      businessHours: '10:30 - 21:30',
+      phone: '',
+      address: '',
+      payTiming: 'both',
+      serviceCallEnabled: true,
+    },
+    categories: [],
+    dishes: [],
+    tables: [],
+    sessions: [],
+    orders: [],
+    serviceCalls: [],
+  }
+}
+
+export const db = reactive<Database>(
+  USE_API ? emptyDatabase() : createSeedDb(),
+)
 
 let initialized = false
 
@@ -25,6 +52,10 @@ function readStored(): Database | null {
 
 export function initDb(): void {
   if (initialized) return
+  if (USE_API) {
+    initialized = true
+    return
+  }
   const stored = readStored()
   if (stored) {
     Object.assign(db, stored)
@@ -36,6 +67,7 @@ export function initDb(): void {
 }
 
 export function persist(): void {
+  if (USE_API) return
   db.updatedAt = Date.now()
   try {
     uni.setStorageSync(DB_KEY, JSON.stringify(db))
@@ -47,6 +79,7 @@ export function persist(): void {
 
 /** 读取其他标签页/页面写入的数据，返回是否发生了变化 */
 export function refreshDb(): boolean {
+  if (USE_API) return false
   if (!initialized) {
     initDb()
     return true
@@ -65,6 +98,10 @@ export function mutate(fn: (data: Database) => void): void {
 }
 
 export function resetDb(): void {
+  if (USE_API) {
+    Object.assign(db, emptyDatabase())
+    return
+  }
   Object.assign(db, createSeedDb())
   persist()
   try {

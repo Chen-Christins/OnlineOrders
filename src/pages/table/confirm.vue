@@ -6,7 +6,10 @@ import {
   calcSessionBill,
   ensureSession,
   findActiveSession,
-} from '@/services/sessionService'
+  loadActiveSession,
+  loadTables,
+} from '@/services/appService'
+import { useLiveRefresh } from '@/composables/useLiveRefresh'
 import { formatPrice, elapsedText } from '@/utils/format'
 import { SESSION_STATUS_LABEL } from '@/types'
 
@@ -17,13 +20,19 @@ const bill = computed(() =>
   session.value ? calcSessionBill(session.value.id) : null,
 )
 
-function start() {
+useLiveRefresh(3000, async () => {
+  if (!tableNo.value) return
+  await loadTables()
+  await loadActiveSession(tableNo.value)
+})
+
+async function start() {
   if (!tableNo.value) {
     uni.showToast({ title: '缺少桌号', icon: 'none' })
     return
   }
   try {
-    const target = ensureSession(tableNo.value)
+    const target = await ensureSession(tableNo.value)
     uni.navigateTo({
       url: `/pages/menu/menu?tableNo=${encodeURIComponent(
         tableNo.value,

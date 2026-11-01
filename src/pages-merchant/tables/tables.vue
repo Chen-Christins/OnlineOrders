@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { onLoad } from '@dcloudio/uni-app'
 import MerchantNav from '@/components/MerchantNav.vue'
 import { db } from '@/services/db'
 import {
@@ -7,9 +8,11 @@ import {
   closeSession,
   ensureSession,
   findSession,
+  loadAdminOverview,
   sessionOrders,
   settleSession,
-} from '@/services/sessionService'
+} from '@/services/appService'
+import { requireStaff } from '@/services/auth'
 import { useLiveRefresh } from '@/composables/useLiveRefresh'
 import OrderStatusTag from '@/components/OrderStatusTag.vue'
 import {
@@ -19,7 +22,7 @@ import {
 } from '@/types'
 import { elapsedText, formatDateTime, formatPrice } from '@/utils/format'
 
-useLiveRefresh(2000)
+useLiveRefresh(2000, loadAdminOverview)
 
 const sheetVisible = ref(false)
 const selectedSessionId = ref('')
@@ -81,9 +84,9 @@ function sessionFor(tableNo: string) {
   )
 }
 
-function openTable(tableNo: string) {
+async function openTable(tableNo: string) {
   try {
-    const session = ensureSession(tableNo)
+    const session = await ensureSession(tableNo)
     uni.showToast({ title: `${tableNo} 已开台`, icon: 'success' })
     selectedSessionId.value = session.id
     sheetVisible.value = true
@@ -98,6 +101,10 @@ function openTable(tableNo: string) {
 function goSettings() {
   uni.navigateTo({ url: '/pages-merchant/settings/settings' })
 }
+
+onLoad(() => {
+  requireStaff()
+})
 
 function viewTable(tableNo: string) {
   const session = sessionFor(tableNo)
@@ -117,10 +124,10 @@ function settle(tableNo: string) {
     title: '确认结账',
     content: `收取 ${formatPrice(bill.unpaid)} 元（现金/前台），并标记本桌已结清？`,
     confirmText: '确认结账',
-    success: (res) => {
+    success: async (res) => {
       if (!res.confirm) return
       try {
-        settleSession(session.id, 'cash')
+        await settleSession(session.id, 'cash')
         uni.showToast({ title: '已结账', icon: 'success' })
       } catch (error) {
         uni.showToast({
@@ -139,10 +146,10 @@ function clearTable(tableNo: string) {
     title: '清台',
     content: `确认 ${tableNo} 桌已离店并清台吗？清台后桌台将变为空闲。`,
     confirmText: '确认清台',
-    success: (res) => {
+    success: async (res) => {
       if (!res.confirm) return
       try {
-        closeSession(session.id)
+        await closeSession(session.id)
         sheetVisible.value = false
         uni.showToast({ title: '已清台', icon: 'success' })
       } catch (error) {

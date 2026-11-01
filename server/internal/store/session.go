@@ -82,6 +82,21 @@ func (s *Store) GetSessionDetail(ctx context.Context, id string) (*domain.Sessio
 	return s.sessionDetail(ctx, s.DB, id)
 }
 
+func (s *Store) GetActiveSessionByTable(ctx context.Context, tableNo string) (*domain.SessionDetail, error) {
+	tableNo = strings.ToUpper(strings.TrimSpace(tableNo))
+	if tableNo == "" {
+		return nil, domain.BadRequest("缺少桌号")
+	}
+	var sessionID string
+	if err := s.DB.QueryRow(ctx, `SELECT id FROM table_sessions WHERE table_no = $1 AND status <> 'closed' LIMIT 1`, tableNo).Scan(&sessionID); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, domain.NotFound("该桌台暂无进行中的用餐")
+		}
+		return nil, fmt.Errorf("load active session by table: %w", err)
+	}
+	return s.GetSessionDetail(ctx, sessionID)
+}
+
 func (s *Store) sessionDetail(ctx context.Context, q querier, id string) (*domain.SessionDetail, error) {
 	session, err := scanSession(q.QueryRow(ctx, `SELECT `+sessionColumns+` FROM table_sessions WHERE id = $1`, id))
 	if err != nil {

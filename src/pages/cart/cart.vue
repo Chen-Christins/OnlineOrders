@@ -5,6 +5,7 @@ import { useCartStore } from '@/stores/cart'
 import { db } from '@/services/db'
 import { formatPrice } from '@/utils/format'
 import { SESSION_STATUS_LABEL } from '@/types'
+import { loadSessionDetail } from '@/services/appService'
 
 const cart = useCartStore()
 const session = computed(() =>
@@ -33,10 +34,17 @@ function goMenu() {
   })
 }
 
-function checkout() {
+async function checkout() {
   if (cart.isEmpty) {
     uni.showToast({ title: '购物车是空的', icon: 'none' })
     return
+  }
+  if (cart.sessionId) {
+    try {
+      await loadSessionDetail(cart.sessionId)
+    } catch (error) {
+      console.warn('[cart] 刷新会话失败', error)
+    }
   }
   if (!session.value || session.value.status === 'closed') {
     uni.showToast({ title: '本桌已清台，请重新扫码', icon: 'none' })
@@ -58,6 +66,11 @@ onLoad((query: any) => {
   const sid = String(query?.sessionId || '')
   if (no && sid) {
     cart.bind(no, sid)
+  }
+  if (cart.sessionId) {
+    loadSessionDetail(cart.sessionId).catch((error) => {
+      console.warn('[cart] 加载会话失败', error)
+    })
   }
 })
 </script>

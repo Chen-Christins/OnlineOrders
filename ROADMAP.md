@@ -8,12 +8,12 @@
 
 | 模块 | 状态 |
 | --- | --- |
-| 顾客端 H5 / 微信小程序 | 已完成，本地 mock 数据 |
-| 商家端 H5 / 微信小程序 | 已完成，本地 mock 数据 |
-| 菜品图片上传 | 已支持 H5 / 小程序本地压缩 |
+| 顾客端 H5 / 微信小程序 | 已完成，已接入 Go API |
+| 商家端 H5 / 微信小程序 | 已完成，已接入 Go API + 登录 |
+| 菜品图片上传 | 已支持 H5 / 小程序本地压缩，API 模式存 base64 |
 | H5 字号设置 | 已完成 |
 | Go 后端核心 | **v0.1 完成**，独立运行 |
-| 前端接入后端 | 未开始（v0.2） |
+| 前端接入后端 | **v0.2 核心完成**，SSE / 历史订单待补 |
 | 真实微信支付 | 未开始（v0.3），当前 mock |
 | Docker 部署 | 配置已预留，部署阶段验证（v0.4） |
 
@@ -49,52 +49,58 @@ go build -o bin/api ./cmd/api
 
 ---
 
-## v0.2 · 前端接入 API（下一阶段）
+## v0.2 · 前端接入 API（核心已完成）
 
 **目标**：前端不再读写 localStorage 业务数据，全部走 Go API。
 
-**预估**：1–2 周
+**状态**：核心流程已完成并通过真实数据库联调；剩余 SSE 订阅、跨会话订单历史、细节打磨。
 
-### 工作项
+### 已完成
 
 1. **API 客户端**
-   - 新增 `src/services/http.ts`：baseURL、超时、统一 `{data,error}` 解包、401 处理
-   - 金额适配：后端分 ↔ 前端元
-   - ID / 时间字段适配
-   - 环境变量：`VITE_API_BASE_URL`
+   - `src/services/api.ts`：baseURL、统一 `{data,error}` 解包、超时、401 清理与跳登录
+   - `src/services/apiAdapters.ts`：金额分 ↔ 元、时间、规格、订单字段适配
+   - `src/services/apiData.ts`：菜单、桌台、会话、订单、商家数据加载与缓存
+   - `src/services/appService.ts`：API / mock 统一业务门面
 
-2. **顾客端替换**
-   - 菜单 / 分类 / 店铺配置：`/menu`、`/store`
-   - 桌台：`/tables`
-   - 开台：`/sessions`
-   - 购物车仍保存在本地 Pinia；下单时只传 `dishId + optionIds + qty`
-   - 账单 / 订单详情：`/sessions/{id}`、`/orders/{id}`
-   - 支付：`/orders/{id}/pay`、`/sessions/{id}/pay`
-   - 取消、呼叫：对应接口
-   - 订单进度：SSE 为主，轮询兜底
+2. **顾客端**
+   - 菜单 / 分类 / 店铺配置、桌台、开台、加入会话
+   - 购物车仍保存在本地 Pinia；下单只传 `dishId + optionIds + qty`
+   - 账单、订单详情、取消、先付 / 后付、呼叫服务员、请求结账
+   - 订单进度 2 秒轮询同步
 
-3. **商家端替换**
-   - 登录页 + Token 存储（建议 `uni.setStorageSync`，H5 可选 httpOnly Cookie）
+3. **商家端**
+   - 登录页 + Token 存储 + 401 自动跳登录 + 退出登录
    - 工作台、桌台、接单、服务、菜品、分类、设置全部改为 API
-   - 菜品图片：前端本地压缩逻辑改为上传后保存 `imageUrl`（v0.4 做对象存储；过渡期可先传 base64，但不建议生产使用）
-   - 401 自动跳登录
+   - 菜品图片：API 模式传 base64 到 `imageUrl`（生产前迁移对象存储）
+   - 桌台增删改、菜品上下架 / 售罄、分类排序、店铺设置
 
-4. **实时**
-   - 商家 `/admin/events`，顾客 `/events?sessionId=`
-   - H5 用 `EventSource`；小程序端用 `uni.request` 分块或轮询兜底（小程序对 SSE 支持有限）
-   - 断线重连、错过事件后重新拉取
+4. **开关与回退**
+   - `VITE_USE_API=true`（默认）使用 Go API
+   - `VITE_USE_API=false` / `npm run dev:h5:mock` 回退本地 mock
+   - mock 模式保留原有演示数据和 Playwright 测试
 
-5. **清理**
-   - `src/services/db.ts` 与 `src/mock/seed.ts` 只保留为开发/离线演示，不再参与业务流程
-   - 移除"重置演示数据"对生产环境的影响，改为仅开发模式可见
+### 待完成
+
+- H5 接入 SSE（`/events`、`/admin/events`），小程序保留轮询兜底
+- 顾客跨会话历史订单（需要设备 token / openid）
+- 商家端仪表盘减少轮询请求（拆分 loader / 增量刷新）
+- 对象存储图片上传，替换 base64
 
 ### 验收
 
-- 同一浏览器、不同设备均可完成：开台 → 下单 → 接单 → 上菜 → 结账 → 清台
-- 商家端能看到顾客端新订单，无需手动刷新
-- 前端不再依赖 localStorage 中的业务数据
-- `npm run type-check`、`npm run build:h5`、`npm run build:mp-weixin` 通过
-- 后端集成测试覆盖完整流程
+```bash
+# 后端运行后
+npm run smoke:api
+npm run smoke:api:admin
+
+# mock 回归
+npm run dev:h5:mock
+npm run smoke
+npm run smoke:admin
+```
+
+已验证通过：登录 → 开台 → 下单 → 接单 → 上菜 → 结账 → 清台 → 先付 → 服务呼叫；以及菜品/分类/桌台 CRUD、退出登录。
 
 ---
 

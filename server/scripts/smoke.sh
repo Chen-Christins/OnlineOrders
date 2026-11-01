@@ -57,8 +57,8 @@ echo "ok"
 TABLE1="T$(printf '%04d' $((RANDOM % 9000 + 1000)))"
 TABLE2="T$(printf '%04d' $((RANDOM % 9000 + 1000)))"
 echo "==> create test tables $TABLE1 / $TABLE2"
-api POST /admin/tables "{\"no\":\"$TABLE1\",\"seats\":4,\"zone\":\"测试\"}" '' "$TOKEN" >/dev/null
-api POST /admin/tables "{\"no\":\"$TABLE2\",\"seats\":4,\"zone\":\"测试\"}" '' "$TOKEN" >/dev/null
+api POST /admin/tables "{\"no\":\"$TABLE1\",\"seats\":4,\"zone\":\"测试\"}" "$TOKEN" >/dev/null
+api POST /admin/tables "{\"no\":\"$TABLE2\",\"seats\":4,\"zone\":\"测试\"}" "$TOKEN" >/dev/null
 
 echo "==> open table $TABLE1"
 SESSION=$(api POST /sessions "{\"tableNo\":\"$TABLE1\"}" | jq -r '.data.session.id')

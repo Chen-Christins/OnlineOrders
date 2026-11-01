@@ -3,8 +3,12 @@ import { computed, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { db } from '@/services/db'
 import { useCartStore } from '@/stores/cart'
-import { createOrder } from '@/services/orderService'
-import { findSession, resolvePayTiming } from '@/services/sessionService'
+import {
+  createOrder,
+  loadPublicData,
+  loadSessionDetail,
+  resolvePayTiming,
+} from '@/services/appService'
 import { formatPrice } from '@/utils/format'
 import type { PayTiming } from '@/types'
 
@@ -39,7 +43,7 @@ function editCart() {
   uni.navigateBack()
 }
 
-function submit() {
+async function submit() {
   if (!session.value) {
     uni.showToast({ title: '桌台会话不存在', icon: 'none' })
     return
@@ -54,7 +58,7 @@ function submit() {
   }
 
   try {
-    const order = createOrder({
+    const order = await createOrder({
       sessionId: sessionId.value,
       items: cart.items,
       note: cart.note,
@@ -81,12 +85,23 @@ onLoad((query: any) => {
     setTimeout(() => uni.redirectTo({ url: '/pages/index/index' }), 600)
     return
   }
-  const target = findSession(sessionId.value)
-  payTiming.value =
-    target && target.orderIds.length > 0
-      ? target.payTiming
-      : resolvePayTiming(target?.payTiming)
+  void hydrate()
 })
+
+async function hydrate() {
+  try {
+    await loadPublicData()
+    const view = await loadSessionDetail(sessionId.value)
+    payTiming.value = view.session.orderIds.length
+      ? view.session.payTiming
+      : resolvePayTiming(view.session.payTiming)
+  } catch (error) {
+    uni.showToast({
+      title: error instanceof Error ? error.message : '加载订单信息失败',
+      icon: 'none',
+    })
+  }
+}
 </script>
 
 <template>

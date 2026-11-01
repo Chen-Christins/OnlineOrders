@@ -2,14 +2,16 @@
 import { computed, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { db } from '@/services/db'
-import { findOrder, payOrder } from '@/services/orderService'
 import {
   calcSessionBill,
+  findOrder,
   findSession,
-  settleSession,
-} from '@/services/sessionService'
+  loadOrderDetail,
+  loadSessionDetail,
+  payOrder,
+  paySession,
+} from '@/services/appService'
 import {
-  createMockProvider,
   payMethodOptions,
   type PayMethodId,
   type PayOutcome,
@@ -76,22 +78,17 @@ async function pay(outcome: PayOutcome) {
 
   paying.value = true
   try {
-    const provider = createMockProvider(method.value, outcome)
-    const result = await provider.pay({
-      amount: amount.value,
-      orderId: order.value?.id,
-      sessionId: session.value?.id,
-      method: method.value,
-    })
+    const result = order.value
+      ? await payOrder(order.value.id, method.value, outcome)
+      : await paySession(session.value!.id, method.value, outcome)
 
     if (!result.success) {
       uni.showToast({ title: result.message || '支付未完成', icon: 'none' })
       return
     }
 
+    paidLocal.value = true
     if (order.value) {
-      payOrder(order.value.id, method.value)
-      paidLocal.value = true
       uni.showToast({ title: '支付成功', icon: 'success' })
       setTimeout(() => {
         uni.redirectTo({
@@ -101,16 +98,12 @@ async function pay(outcome: PayOutcome) {
       return
     }
 
-    if (session.value) {
-      settleSession(session.value.id, method.value)
-      paidLocal.value = true
-      uni.showToast({ title: '结账成功', icon: 'success' })
-      setTimeout(() => {
-        uni.redirectTo({
-          url: `/pages/session/session?sessionId=${sessionId.value}`,
-        })
-      }, 500)
-    }
+    uni.showToast({ title: '结账成功', icon: 'success' })
+    setTimeout(() => {
+      uni.redirectTo({
+        url: `/pages/session/session?sessionId=${sessionId.value}`,
+      })
+    }, 500)
   } catch (error) {
     uni.showToast({
       title: error instanceof Error ? error.message : '支付失败',
@@ -139,8 +132,22 @@ onLoad((query: any) => {
   if (!orderId.value && !sessionId.value) {
     uni.showToast({ title: '缺少支付参数', icon: 'none' })
     setTimeout(() => uni.redirectTo({ url: '/pages/index/index' }), 600)
+    return
   }
+  void hydrate()
 })
+
+async function hydrate() {
+  try {
+    if (orderId.value) await loadOrderDetail(orderId.value)
+    if (sessionId.value) await loadSessionDetail(sessionId.value)
+  } catch (error) {
+    uni.showToast({
+      title: error instanceof Error ? error.message : '加载支付信息失败',
+      icon: 'none',
+    })
+  }
+}
 </script>
 
 <template>

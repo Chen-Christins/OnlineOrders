@@ -1,14 +1,20 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { onLoad } from '@dcloudio/uni-app'
 import MerchantNav from '@/components/MerchantNav.vue'
 import { db } from '@/services/db'
 import { useLiveRefresh } from '@/composables/useLiveRefresh'
-import { acceptOrder } from '@/services/orderService'
-import { calcSessionBill, markCallDone } from '@/services/sessionService'
+import {
+  acceptOrder,
+  calcSessionBill,
+  loadAdminData,
+  markServiceCallDone,
+} from '@/services/appService'
+import { requireStaff } from '@/services/auth'
 import { formatPrice, timeAgo, todayStart } from '@/utils/format'
 import { PAY_STATUS_LABEL } from '@/types'
 
-useLiveRefresh(2000)
+useLiveRefresh(2000, loadAdminData)
 
 const todayOrders = computed(() =>
   db.orders.filter((order) => order.createdAt >= todayStart()),
@@ -94,9 +100,9 @@ function goCustomer() {
   uni.reLaunch({ url: '/pages/index/index' })
 }
 
-function handleAccept(orderId: string) {
+async function handleAccept(orderId: string) {
   try {
-    acceptOrder(orderId)
+    await acceptOrder(orderId)
     uni.showToast({ title: '已接单，开始制作', icon: 'success' })
   } catch (error) {
     uni.showToast({
@@ -106,10 +112,21 @@ function handleAccept(orderId: string) {
   }
 }
 
-function handleCallDone(callId: string) {
-  markCallDone(callId)
-  uni.showToast({ title: '已处理', icon: 'none' })
+async function handleCallDone(callId: string) {
+  try {
+    await markServiceCallDone(callId)
+    uni.showToast({ title: '已处理', icon: 'none' })
+  } catch (error) {
+    uni.showToast({
+      title: error instanceof Error ? error.message : '操作失败',
+      icon: 'none',
+    })
+  }
 }
+
+onLoad(() => {
+  requireStaff()
+})
 </script>
 
 <template>

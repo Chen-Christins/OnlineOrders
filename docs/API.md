@@ -199,6 +199,16 @@ Content-Type: application/json
 }
 ```
 
+### 查询桌台进行中的会话
+
+```http
+GET /api/v1/sessions/active?tableNo=A03
+```
+
+- 返回 `SessionDetail`
+- 该桌没有进行中的会话时返回 404
+- 桌面确认页用它展示当前消费，不会提前开台
+
 ### 会话详情 / 本桌账单
 
 ```http
@@ -466,7 +476,7 @@ Content-Type: application/json
 ### 编辑桌台
 
 ```http
-PATCH /api/v1/admin/tables/{no}
+PUT /api/v1/admin/tables/{no}
 Content-Type: application/json
 
 { "no": "C02", "seats": 6, "zone": "包间" }
