@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { db, resetDb } from '@/services/db'
 import FontSizePicker from '@/components/FontSizePicker.vue'
 import { useCartStore } from '@/stores/cart'
@@ -16,7 +16,9 @@ import {
   customerProvider,
   customerUser,
   ensureCustomerSession,
+  updateCustomerProfile,
 } from '@/services/customerAuth'
+import { imageFileToDataUrl } from '@/utils/image'
 import { formatPrice } from '@/utils/format'
 import { SESSION_STATUS_LABEL } from '@/types'
 
@@ -37,7 +39,14 @@ const profileName = computed(() => {
 
 const profileSubtitle = computed(() => {
   if (!USE_API) return '本地演示账号 · 无需登录'
-  if (customerProvider.value === 'wechat') return '已通过微信登录'
+  if (customerProvider.value === 'wechat') {
+    const hasProfile = !!(
+      customerUser.value?.nickname || customerUser.value?.avatarUrl
+    )
+    return hasProfile
+      ? '已通过微信登录'
+      : '已通过微信登录 · 点击设置头像昵称'
+  }
   if (isWeixinMp) {
     return customerLoginError.value
       ? '微信登录失败 · 当前为游客身份'
@@ -62,6 +71,7 @@ async function loginWechat() {
   const provider = await ensureCustomerSession(true)
   if (provider === 'wechat') {
     uni.showToast({ title: '微信登录成功', icon: 'success' })
+    openProfileEditor()
   } else {
     uni.showToast({
       title: customerLoginError.value || '微信登录失败',
@@ -69,6 +79,101 @@ async function loginWechat() {
     })
   }
 }
+
+/* ---------------- 头像昵称 ---------------- */
+
+const profileEditorVisible = ref(false)
+const savingProfile = ref(false)
+const profileDraft = reactive({
+  nickname: '',
+  avatarUrl: '',
+})
+let profilePrompted = false
+
+function openProfileEditor() {
+  if (!USE_API) return
+  profileDraft.nickname = customerUser.value?.nickname || ''
+  profileDraft.avatarUrl = customerUser.value?.avatarUrl || ''
+  profileEditorVisible.value = true
+}
+
+function closeProfileEditor() {
+  if (savingProfile.value) return
+  profileEditorVisible.value = false
+}
+
+async function loadAvatar(filePath: string) {
+  try {
+    uni.showLoading({ title: '处理头像…', mask: true })
+    const data = await imageFileToDataUrl(filePath, 512, 0.72)
+    if (data.length > 1500000) {
+      uni.showToast({ title: '头像文件过大', icon: 'none' })
+      return
+    }
+    profileDraft.avatarUrl = data
+  } catch (error) {
+    uni.showToast({
+      title: error instanceof Error ? error.message : '头像读取失败',
+      icon: 'none',
+    })
+  } finally {
+    uni.hideLoading()
+  }
+}
+
+function onChooseAvatar(event: any) {
+  const filePath = event?.detail?.avatarUrl
+  if (filePath) void loadAvatar(filePath)
+}
+
+function chooseAvatarFromAlbum() {
+  uni.chooseImage({
+    count: 1,
+    sizeType: ['compressed'],
+    sourceType: ['album', 'camera'],
+    success: (result) => {
+      const filePath = result.tempFilePaths?.[0]
+      if (filePath) void loadAvatar(filePath)
+    },
+  })
+}
+
+async function saveProfile() {
+  if (savingProfile.value) return
+  savingProfile.value = true
+  try {
+    await updateCustomerProfile(
+      profileDraft.nickname.trim(),
+      profileDraft.avatarUrl,
+    )
+    profileEditorVisible.value = false
+    uni.showToast({ title: '资料已更新', icon: 'success' })
+  } catch (error) {
+    uni.showToast({
+      title: error instanceof Error ? error.message : '保存失败',
+      icon: 'none',
+    })
+  } finally {
+    savingProfile.value = false
+  }
+}
+
+watch(
+  [customerProvider, customerUser],
+  () => {
+    if (!USE_API || profilePrompted || profileEditorVisible.value) return
+    if (
+      customerProvider.value === 'wechat' &&
+      customerUser.value &&
+      !customerUser.value.nickname &&
+      !customerUser.value.avatarUrl
+    ) {
+      profilePrompted = true
+      openProfileEditor()
+    }
+  },
+  { immediate: true },
+)
 
 useLiveRefresh(30000, async () => {
   if (USE_API) await loadCustomerOrders()
@@ -147,7 +252,7 @@ function showAbout() {
 
 <template>
   <view class="page customer-page mine-page">
-    <view class="profile">
+    <view class="profile" @tap="openProfileEditor">
       <view class="avatar">
         <image
           v-if="customerUser?.avatarUrl"
@@ -164,7 +269,7 @@ function showAbout() {
       <view
         v-if="showWechatLogin"
         class="profile-tag login"
-        @tap="loginWechat"
+        @tap.stop="loginWechat"
       >
         微信登录
       </view>
@@ -220,6 +325,17 @@ function showAbout() {
         <text class="menu-arrow">›</text>
       </view>
 
+      <view v-if="USE_API" class="menu-row" @tap="openProfileEditor">
+        <text class="menu-icon">👤</text>
+        <view class="grow">
+          <view class="menu-title">头像与昵称</view>
+          <view class="menu-desc">
+            {{ customerProvider === 'wechat' ? '设置微信头像和昵称' : '设置当前设备的头像和昵称' }}
+          </view>
+        </view>
+        <text class="menu-arrow">›</text>
+      </view>
+
       <view class="menu-row" @tap="goMerchant">
         <text class="menu-icon">🧑‍🍳</text>
         <view class="grow">
@@ -250,7 +366,72 @@ function showAbout() {
       </view>
     </view>
 
-    <view class="version">小满食堂 · v0.1.0 · 本地演示</view>
+    <view class="version">
+      小满食堂 · v0.1.0 · {{ USE_API ? 'API 模式' : '本地演示' }}
+    </view>
+
+    <view v-if="profileEditorVisible" class="editor-root">
+      <view class="editor-mask" @tap="closeProfileEditor" />
+      <view class="editor-sheet">
+        <view class="editor-head">
+          <view class="editor-title">头像与昵称</view>
+          <view class="editor-close" @tap="closeProfileEditor">✕</view>
+        </view>
+        <view class="editor-tip">
+          微信已不再允许静默获取头像昵称，请在这里设置。
+        </view>
+
+        <!-- #ifdef MP-WEIXIN -->
+        <button
+          class="avatar-picker"
+          open-type="chooseAvatar"
+          @chooseavatar="onChooseAvatar"
+        >
+          <image
+            v-if="profileDraft.avatarUrl"
+            :src="profileDraft.avatarUrl"
+            mode="aspectFill"
+            class="avatar-img"
+          />
+          <text v-else class="avatar-placeholder">🧑‍🍳</text>
+          <view class="avatar-edit">更换</view>
+        </button>
+        <!-- #endif -->
+
+        <!-- #ifndef MP-WEIXIN -->
+        <view class="avatar-picker" @tap="chooseAvatarFromAlbum">
+          <image
+            v-if="profileDraft.avatarUrl"
+            :src="profileDraft.avatarUrl"
+            mode="aspectFill"
+            class="avatar-img"
+          />
+          <text v-else class="avatar-placeholder">🧑‍🍳</text>
+          <view class="avatar-edit">更换</view>
+        </view>
+        <!-- #endif -->
+
+        <view class="field">
+          <text class="field-label">昵称</text>
+          <input
+            v-model="profileDraft.nickname"
+            class="input"
+            type="nickname"
+            placeholder="请输入昵称"
+            maxlength="30"
+          />
+        </view>
+
+        <view class="editor-actions">
+          <view class="btn btn-ghost editor-btn" @tap="closeProfileEditor">
+            取消
+          </view>
+          <view class="btn btn-primary editor-btn" @tap="saveProfile">
+            {{ savingProfile ? '保存中…' : '保存' }}
+          </view>
+        </view>
+      </view>
+    </view>
   </view>
 </template>
 
@@ -455,5 +636,109 @@ function showAbout() {
   text-align: center;
   font-size: 20rpx;
   color: #b7a79c;
+}
+
+.editor-root {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 80;
+}
+
+.editor-mask {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(30, 18, 12, 0.45);
+}
+
+.editor-sheet {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: calc(100% - 48rpx);
+  max-width: 620px;
+  background: $card;
+  border-radius: 32rpx;
+  padding: 30rpx 30rpx 28rpx;
+  box-shadow: 0 30rpx 80rpx rgba(43, 33, 28, 0.2);
+}
+
+.editor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.editor-title {
+  font-size: 32rpx;
+  font-weight: 800;
+}
+
+.editor-close {
+  width: 56rpx;
+  height: 56rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: $muted;
+  font-size: 30rpx;
+}
+
+.editor-tip {
+  margin-top: 6rpx;
+  font-size: 20rpx;
+  color: $muted;
+  line-height: 1.5;
+}
+
+.avatar-picker {
+  position: relative;
+  width: 160rpx;
+  height: 160rpx;
+  margin: 26rpx auto 20rpx;
+  border-radius: 50%;
+  background: $brand-soft;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 0;
+  line-height: 1;
+}
+
+.avatar-placeholder {
+  font-size: 70rpx;
+}
+
+.avatar-edit {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 40rpx;
+  background: rgba(43, 33, 28, 0.55);
+  color: #fff;
+  font-size: 18rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.editor-actions {
+  display: flex;
+  gap: 16rpx;
+  margin-top: 10rpx;
+}
+
+.editor-btn {
+  flex: 1;
+  height: 80rpx;
+  font-size: 26rpx;
 }
 </style>

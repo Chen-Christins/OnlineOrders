@@ -84,3 +84,24 @@ func (s *Server) myOrders(w http.ResponseWriter, r *http.Request) {
 	}
 	writeData(w, http.StatusOK, orders)
 }
+
+type profileRequest struct {
+	Nickname  string `json:"nickname"`
+	AvatarURL string `json:"avatarUrl"`
+}
+
+func (s *Server) updateProfile(w http.ResponseWriter, r *http.Request) {
+	var request profileRequest
+	if err := decodeJSON(w, r, &request); err != nil {
+		writeError(w, err)
+		return
+	}
+	customer, err := s.store.UpdateCustomerProfile(
+		r.Context(), customerIDFrom(r.Context()), request.Nickname, request.AvatarURL,
+	)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeData(w, http.StatusOK, customer)
+}

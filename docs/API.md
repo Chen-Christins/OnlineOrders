@@ -129,6 +129,24 @@ Authorization: Bearer <customer_token>
 
 返回该顾客在所有桌台会话中下过的订单（含明细），按时间倒序。
 
+### 更新头像昵称
+
+```http
+PUT /api/v1/me/profile
+Authorization: Bearer <customer_token>
+Content-Type: application/json
+
+{
+  "nickname": "小王",
+  "avatarUrl": "data:image/jpeg;base64,... 或 https://..."
+}
+```
+
+微信从 2022 年起不再允许静默获取真实头像/昵称，小程序端需要使用
+`<button open-type="chooseAvatar">` 和 `<input type="nickname">` 让用户主动填写。
+
+当前演示版头像保存为 base64 文本，正式环境建议改为对象存储 URL。
+
 ---
 
 ## 顾客接口

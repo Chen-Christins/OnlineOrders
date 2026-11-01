@@ -130,3 +130,20 @@ export async function ensureCustomerSession(
     pending = null
   }
 }
+
+
+export async function updateCustomerProfile(
+  nickname: string,
+  avatarUrl: string,
+): Promise<Customer> {
+  await ensureCustomerSession()
+  const customer = await apiRequest<Customer>('/me/profile', {
+    method: 'PUT',
+    body: { nickname: nickname.trim(), avatarUrl },
+  })
+  const provider: CustomerProvider =
+    customerProvider.value === 'wechat' ? 'wechat' : 'guest'
+  setCustomerSession(getCustomerToken(), customer, provider)
+  syncState()
+  return customer
+}

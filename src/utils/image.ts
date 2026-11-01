@@ -21,13 +21,21 @@ export async function pickDishImage(): Promise<string> {
 
   const path = res?.tempFilePaths?.[0]
   if (!path) throw new Error('未获取到图片')
+  return imageFileToDataUrl(path)
+}
 
-  let result = path
+/** 把本地图片路径压缩成持久化可用的 data URL（H5 / 微信小程序） */
+export async function imageFileToDataUrl(
+  filePath: string,
+  maxSize = 720,
+  quality = 0.72,
+): Promise<string> {
+  let result = filePath
   // #ifdef H5
-  result = await compressH5Image(path)
+  result = await compressH5Image(filePath, maxSize, quality)
   // #endif
   // #ifdef MP-WEIXIN
-  result = await compressMiniProgramImage(path)
+  result = await compressMiniProgramImage(filePath)
   // #endif
   return result
 }

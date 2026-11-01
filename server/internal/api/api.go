@@ -59,6 +59,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/auth/wechat", s.wechatLogin)
 	mux.Handle("GET /api/v1/me", s.requireCustomer(http.HandlerFunc(s.me)))
 	mux.Handle("GET /api/v1/me/orders", s.requireCustomer(http.HandlerFunc(s.myOrders)))
+	mux.Handle("PUT /api/v1/me/profile", s.requireCustomer(http.HandlerFunc(s.updateProfile)))
 	mux.HandleFunc("GET /api/v1/ws", s.websocket)
 
 	admin := http.NewServeMux()

@@ -70,6 +70,31 @@ func (s *Store) GetCustomer(ctx context.Context, id string) (domain.Customer, er
 	return customer, nil
 }
 
+func (s *Store) UpdateCustomerProfile(ctx context.Context, id, nickname, avatarURL string) (domain.Customer, error) {
+	nickname = strings.TrimSpace(nickname)
+	avatarURL = strings.TrimSpace(avatarURL)
+	if len([]rune(nickname)) > 30 {
+		return domain.Customer{}, domain.BadRequest("昵称最多 30 个字符")
+	}
+	if len(avatarURL) > 2_000_000 {
+		return domain.Customer{}, domain.BadRequest("头像文件过大")
+	}
+	var customer domain.Customer
+	err := s.DB.QueryRow(ctx, `
+		UPDATE customers SET nickname = $1, avatar_url = $2, last_login_at = now()
+		WHERE id = $3
+		RETURNING id, COALESCE(openid, ''), COALESCE(device_id, ''), nickname, avatar_url, created_at
+	`, nickname, avatarURL, id).
+		Scan(&customer.ID, &customer.OpenID, &customer.DeviceID, &customer.Nickname, &customer.AvatarURL, &customer.CreatedAt)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return customer, domain.NotFound("顾客不存在")
+		}
+		return customer, fmt.Errorf("update customer profile: %w", err)
+	}
+	return customer, nil
+}
+
 func (s *Store) CustomerOrders(ctx context.Context, customerID string) ([]domain.Order, error) {
 	if customerID == "" {
 		return nil, domain.BadRequest("缺少顾客身份")
