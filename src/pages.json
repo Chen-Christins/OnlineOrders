@@ -1,0 +1,131 @@
+{
+  "easycom": {
+    "autoscan": true
+  },
+  "pages": [
+    {
+      "path": "pages/index/index",
+      "style": {
+        "navigationBarTitleText": "小满食堂"
+      }
+    },
+    {
+      "path": "pages/table/confirm",
+      "style": {
+        "navigationBarTitleText": "确认桌号"
+      }
+    },
+    {
+      "path": "pages/menu/menu",
+      "style": {
+        "navigationBarTitleText": "点餐",
+        "enablePullDownRefresh": false
+      }
+    },
+    {
+      "path": "pages/cart/cart",
+      "style": {
+        "navigationBarTitleText": "购物车"
+      }
+    },
+    {
+      "path": "pages/order/confirm",
+      "style": {
+        "navigationBarTitleText": "确认订单"
+      }
+    },
+    {
+      "path": "pages/order/pay",
+      "style": {
+        "navigationBarTitleText": "收银台"
+      }
+    },
+    {
+      "path": "pages/order/detail",
+      "style": {
+        "navigationBarTitleText": "订单详情"
+      }
+    },
+    {
+      "path": "pages/order/list",
+      "style": {
+        "navigationBarTitleText": "历史订单"
+      }
+    },
+    {
+      "path": "pages/session/session",
+      "style": {
+        "navigationBarTitleText": "本桌账单"
+      }
+    },
+    {
+      "path": "pages/mine/mine",
+      "style": {
+        "navigationBarTitleText": "我的"
+      }
+    }
+  ],
+  "subPackages": [
+    {
+      "root": "pages-merchant",
+      "pages": [
+        {
+          "path": "dashboard/dashboard",
+          "style": {
+            "navigationBarTitleText": "商家工作台"
+          }
+        },
+        {
+          "path": "tables/tables",
+          "style": {
+            "navigationBarTitleText": "桌台管理"
+          }
+        },
+        {
+          "path": "orders/orders",
+          "style": {
+            "navigationBarTitleText": "接单台"
+          }
+        },
+        {
+          "path": "service/service",
+          "style": {
+            "navigationBarTitleText": "服务呼叫"
+          }
+        },
+        {
+          "path": "dishes/dishes",
+          "style": {
+            "navigationBarTitleText": "菜品管理"
+          }
+        },
+        {
+          "path": "dish-edit/dish-edit",
+          "style": {
+            "navigationBarTitleText": "编辑菜品"
+          }
+        },
+        {
+          "path": "categories/categories",
+          "style": {
+            "navigationBarTitleText": "分类管理"
+          }
+        },
+        {
+          "path": "settings/settings",
+          "style": {
+            "navigationBarTitleText": "店铺设置"
+          }
+        }
+      ]
+    }
+  ],
+  "globalStyle": {
+    "navigationBarTextStyle": "black",
+    "navigationBarTitleText": "小满食堂",
+    "navigationBarBackgroundColor": "#FFF8F2",
+    "backgroundColor": "#F7F3EE",
+    "backgroundColorTop": "#F7F3EE",
+    "backgroundColorBottom": "#F7F3EE"
+  }
+}
