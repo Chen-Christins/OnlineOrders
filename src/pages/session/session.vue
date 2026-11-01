@@ -16,10 +16,14 @@ import { elapsedText, formatDateTime, formatPrice } from '@/utils/format'
 
 const sessionId = ref('')
 
-useLiveRefresh(2000, () => {
-  if (!sessionId.value) return Promise.resolve()
-  return loadSessionDetail(sessionId.value)
-})
+useLiveRefresh(
+  15000,
+  () => {
+    if (!sessionId.value) return Promise.resolve()
+    return loadSessionDetail(sessionId.value)
+  },
+  { scope: 'session', getSessionId: () => sessionId.value },
+)
 
 const session = computed(() => (sessionId.value ? findSession(sessionId.value) : undefined))
 const orders = computed(() =>

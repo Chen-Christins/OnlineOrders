@@ -15,6 +15,8 @@ type Config struct {
 	AdminPassword string
 	PaymentMode   string
 	SeedDemo      bool
+	WeChatAppID   string
+	WeChatSecret  string
 }
 
 func Load() Config {
@@ -27,6 +29,8 @@ func Load() Config {
 		AdminPassword: env("ADMIN_PASSWORD", "admin123"),
 		PaymentMode:   env("PAYMENT_MODE", "mock"),
 		SeedDemo:      envBool("SEED_DEMO", false),
+		WeChatAppID:   env("WECHAT_APPID", ""),
+		WeChatSecret:  env("WECHAT_SECRET", ""),
 	}
 }
 

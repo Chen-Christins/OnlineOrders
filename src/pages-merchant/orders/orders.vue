@@ -19,7 +19,7 @@ type TabKey = 'pending_accept' | 'cooking' | 'served' | 'cancelled' | 'all'
 
 const activeTab = ref<TabKey>('pending_accept')
 
-useLiveRefresh(2000, () => loadAdminOrders('all'))
+useLiveRefresh(15000, () => loadAdminOrders('all'), { scope: 'admin' })
 
 const tabs: Array<{ key: TabKey; label: string }> = [
   { key: 'pending_accept', label: '待接单' },

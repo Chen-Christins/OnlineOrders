@@ -116,7 +116,7 @@ func (s *Store) sessionDetail(ctx context.Context, q querier, id string) (*domai
 	}, nil
 }
 
-func (s *Store) CreateOrder(ctx context.Context, sessionID string, input domain.CreateOrderInput) (domain.Order, error) {
+func (s *Store) CreateOrder(ctx context.Context, sessionID string, input domain.CreateOrderInput, customerID string) (domain.Order, error) {
 	if len(input.Items) == 0 {
 		return domain.Order{}, domain.BadRequest("购物车是空的")
 	}
@@ -202,10 +202,14 @@ func (s *Store) CreateOrder(ctx context.Context, sessionID string, input domain.
 		status = domain.OrderPendingPay
 	}
 
+	var customer any
+	if customerID != "" {
+		customer = customerID
+	}
 	if _, err := tx.Exec(ctx, `
-		INSERT INTO orders(id, order_no, session_id, table_no, round, item_total_cents, note, status, pay_status, pay_timing)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'unpaid',$9)
-	`, orderID, orderNo, sessionID, session.TableNo, nextRound, total, strings.TrimSpace(input.Note), status, timing); err != nil {
+		INSERT INTO orders(id, order_no, session_id, table_no, round, item_total_cents, note, status, pay_status, pay_timing, customer_id)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'unpaid',$9,$10)
+	`, orderID, orderNo, sessionID, session.TableNo, nextRound, total, strings.TrimSpace(input.Note), status, timing, customer); err != nil {
 		return domain.Order{}, fmt.Errorf("insert order: %w", err)
 	}
 	for _, item := range items {

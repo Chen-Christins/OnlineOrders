@@ -11,9 +11,10 @@ import (
 )
 
 type Claims struct {
-	StaffID string `json:"staffId"`
-	Name    string `json:"name"`
-	Role    string `json:"role"`
+	StaffID    string `json:"staffId,omitempty"`
+	CustomerID string `json:"customerId,omitempty"`
+	Name       string `json:"name"`
+	Role       string `json:"role"`
 	jwt.RegisteredClaims
 }
 
@@ -37,6 +38,23 @@ func (m *Manager) Issue(user domain.StaffUser) (string, error) {
 			Issuer:    "online-orders",
 			IssuedAt:  jwt.NewNumericDate(now),
 			ExpiresAt: jwt.NewNumericDate(now.Add(m.ttl)),
+		},
+	}
+	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
+	return token.SignedString(m.secret)
+}
+
+func (m *Manager) IssueCustomer(customer domain.Customer) (string, error) {
+	now := time.Now()
+	claims := Claims{
+		CustomerID: customer.ID,
+		Name:       customer.Nickname,
+		Role:       "customer",
+		RegisteredClaims: jwt.RegisteredClaims{
+			Subject:   customer.ID,
+			Issuer:    "online-orders",
+			IssuedAt:  jwt.NewNumericDate(now),
+			ExpiresAt: jwt.NewNumericDate(now.Add(30 * 24 * time.Hour)),
 		},
 	}
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)

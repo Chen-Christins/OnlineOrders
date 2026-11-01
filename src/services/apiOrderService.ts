@@ -2,6 +2,7 @@ import { apiRequest } from '@/services/api'
 import { toOrder, type ApiOrder } from '@/services/apiAdapters'
 import { loadSessionDetail } from '@/services/apiData'
 import { db } from '@/services/db'
+import { ensureCustomerSession } from '@/services/customerAuth'
 import type { CartItem, Order, PaymentResult } from '@/types'
 
 export interface CreateOrderInput {
@@ -22,6 +23,7 @@ function applyOrder(order: Order): Order {
 }
 
 export async function createOrder(input: CreateOrderInput): Promise<Order> {
+  await ensureCustomerSession()
   const order = toOrder(
     await apiRequest<ApiOrder>(
       `/sessions/${encodeURIComponent(input.sessionId)}/orders`,
@@ -41,6 +43,11 @@ export async function createOrder(input: CreateOrderInput): Promise<Order> {
     ),
   )
   applyOrder(order)
+  if (db.customerOrders) {
+    db.customerOrders.unshift(order)
+  } else {
+    db.customerOrders = [order]
+  }
   await loadSessionDetail(input.sessionId)
   return order
 }

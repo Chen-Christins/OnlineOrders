@@ -27,6 +27,8 @@ services:
       ADMIN_USERNAME: "admin"
       ADMIN_PASSWORD: "admin123"
       PAYMENT_MODE: "mock"
+      WECHAT_APPID: ""
+      WECHAT_SECRET: ""
     ports:
       - "8080:8080"
     depends_on:

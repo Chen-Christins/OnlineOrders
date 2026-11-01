@@ -19,6 +19,7 @@ import {
   type ApiTable,
 } from '@/services/apiAdapters'
 import { db } from '@/services/db'
+import { ensureCustomerSession } from '@/services/customerAuth'
 import type { Order, TableSession } from '@/types'
 
 function upsertSession(session: TableSession): void {
@@ -64,6 +65,7 @@ export function applySessionDetail(detail: ApiSessionDetail): SessionView {
 }
 
 export async function loadPublicData(): Promise<void> {
+  await ensureCustomerSession()
   const [menu, tables] = await Promise.all([
     apiRequest<{
       store: ApiStoreConfig
@@ -98,13 +100,21 @@ export async function loadActiveSession(
 }
 
 export async function loadSessionDetail(sessionId: string): Promise<SessionView> {
+  await ensureCustomerSession()
   const detail = await apiRequest<ApiSessionDetail>(
     `/sessions/${encodeURIComponent(sessionId)}`,
   )
   return applySessionDetail(detail)
 }
 
+export async function loadCustomerOrders(): Promise<void> {
+  await ensureCustomerSession()
+  const orders = await apiRequest<ApiOrder[]>('/me/orders')
+  db.customerOrders = orders.map(toOrder)
+}
+
 export async function loadOrderDetail(orderId: string): Promise<Order> {
+  await ensureCustomerSession()
   const order = toOrder(
     await apiRequest<ApiOrder>(`/orders/${encodeURIComponent(orderId)}`),
   )

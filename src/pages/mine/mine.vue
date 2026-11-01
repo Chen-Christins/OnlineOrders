@@ -6,6 +6,7 @@ import { useCartStore } from '@/stores/cart'
 import {
   calcSessionBill,
   findSession,
+  loadCustomerOrders,
   loadSessionDetail,
 } from '@/services/appService'
 import { useLiveRefresh } from '@/composables/useLiveRefresh'
@@ -15,7 +16,8 @@ import { SESSION_STATUS_LABEL } from '@/types'
 
 const cart = useCartStore()
 
-useLiveRefresh(4000, async () => {
+useLiveRefresh(30000, async () => {
+  if (USE_API) await loadCustomerOrders()
   if (cart.sessionId) await loadSessionDetail(cart.sessionId)
 })
 
@@ -31,11 +33,7 @@ const bill = computed(() =>
     : { total: 0, paid: 0, unpaid: 0 },
 )
 const orderCount = computed(() => {
-  if (USE_API) {
-    return currentSession.value
-      ? db.orders.filter((order) => order.sessionId === currentSession.value!.id).length
-      : 0
-  }
+  if (USE_API) return db.customerOrders?.length || 0
   return db.orders.filter((order) => !order.id.startsWith('o_demo_')).length
 })
 

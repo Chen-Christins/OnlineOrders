@@ -1,4 +1,9 @@
-import { clearAuthSession, getAuthToken } from '@/services/token'
+import {
+  clearAuthSession,
+  clearCustomerSession,
+  getAuthToken,
+  getCustomerToken,
+} from '@/services/token'
 import { API_BASE_URL } from '@/services/runtimeConfig'
 
 export class ApiError extends Error {
@@ -13,17 +18,29 @@ export class ApiError extends Error {
   }
 }
 
+export type ApiAuthMode = 'auto' | 'staff' | 'customer' | 'none'
+
 export interface ApiRequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   body?: unknown
   timeout?: number
+  auth?: ApiAuthMode
 }
 
 export function apiRequest<T>(
   path: string,
   options: ApiRequestOptions = {},
 ): Promise<T> {
-  const token = getAuthToken()
+  const authMode =
+    options.auth ||
+    (path.startsWith('/admin') || path.startsWith('/auth/login')
+      ? 'staff'
+      : 'customer')
+  let token = ''
+  if (authMode === 'staff') token = getAuthToken()
+  else if (authMode === 'customer') token = getCustomerToken()
+  else if (authMode === 'auto') token = getAuthToken() || getCustomerToken()
+
   const header: Record<string, string> = {
     'Content-Type': 'application/json',
   }
@@ -44,18 +61,22 @@ export function apiRequest<T>(
           return
         }
         if (status === 401) {
-          clearAuthSession()
-          try {
-            const pages = getCurrentPages()
-            const current = pages[pages.length - 1]?.route || ''
-            if (
-              current.startsWith('pages-merchant/') &&
-              !current.includes('login')
-            ) {
-              uni.redirectTo({ url: '/pages-merchant/login/login' })
+          if (authMode === 'staff') {
+            clearAuthSession()
+            try {
+              const pages = getCurrentPages()
+              const current = pages[pages.length - 1]?.route || ''
+              if (
+                current.startsWith('pages-merchant/') &&
+                !current.includes('login')
+              ) {
+                uni.redirectTo({ url: '/pages-merchant/login/login' })
+              }
+            } catch (error) {
+              console.warn('[api] 跳转登录失败', error)
             }
-          } catch (error) {
-            console.warn('[api] 跳转登录失败', error)
+          } else if (authMode === 'customer') {
+            clearCustomerSession()
           }
         }
         const message =

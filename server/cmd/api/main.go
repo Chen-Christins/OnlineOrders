@@ -19,6 +19,7 @@ import (
 	"onlineorders/server/internal/events"
 	"onlineorders/server/internal/payment"
 	"onlineorders/server/internal/store"
+	"onlineorders/server/internal/wechat"
 )
 
 var version = "0.1.0"
@@ -57,7 +58,7 @@ func main() {
 
 	server := &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           api.New(storeInstance, auth.NewManager(cfg.JWTSecret), hub, cfg.CORSOrigins).Handler(),
+		Handler:           api.New(storeInstance, auth.NewManager(cfg.JWTSecret), hub, wechat.New(cfg.WeChatAppID, cfg.WeChatSecret), cfg.CORSOrigins).Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       90 * time.Second,
 		// WriteTimeout must stay 0 because SSE connections are long-lived.

@@ -12,7 +12,7 @@ type TabKey = 'pending' | 'done' | 'all'
 
 const activeTab = ref<TabKey>('pending')
 
-useLiveRefresh(2000, () => loadAdminCalls('all'))
+useLiveRefresh(15000, () => loadAdminCalls('all'), { scope: 'admin' })
 
 const tabs: Array<{ key: TabKey; label: string }> = [
   { key: 'pending', label: '待处理' },

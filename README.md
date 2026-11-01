@@ -5,6 +5,7 @@
 ## 功能
 
 ### 顾客端
+- 微信小程序静默登录（`uni.login` + `code2session`）；H5 自动游客身份
 - 扫码 / 选择桌号进入，自动开台或加入本桌进行中的用餐
 - 分类菜单、菜品规格 / 加料、单品备注、整单备注
 - 规格弹窗实时展示已选规格；点餐页购物车浮层可直接查看菜品、规格、备注和改数量
@@ -12,8 +13,9 @@
 - 下单先付 / 餐后结账（由商家设置，或顾客自选）
 - 模拟微信支付（成功 / 失败 / 取消），支付宝占位
 - 本桌账单：多轮加菜合并、已付 / 待付金额
-- 订单进度、历史订单
+- 订单进度、跨会话历史订单
 - 呼叫服务员、请求到桌结账
+- WebSocket 实时刷新（小程序 / H5）
 
 ### 商家端
 - 工作台：今日营业额、待接单、使用中桌台、待收金额、服务呼叫
@@ -94,6 +96,8 @@ mock 模式使用 localStorage 和内置示例数据，适合没有数据库时�
 - 前端缓存与加载：`src/services/apiData.ts`
 - 统一业务门面：`src/services/appService.ts`（API / mock 自动切换）
 - 商家登录态：`src/services/auth.ts`
+- 顾客身份：`src/services/customerAuth.ts`（微信授权/游客）
+- 实时通道：`src/services/realtime.ts`（WebSocket）
 - 商家登录页：`src/pages-merchant/login/login.vue`
 
 切换 mock：
@@ -178,7 +182,8 @@ API 模式（默认）：
 
 - 菜品、桌台、会话、订单、账单、服务呼叫全部存 PostgreSQL
 - 顾客端和商家端可跨设备协作，同一桌多人扫码会合并到同一个桌台会话
-- 商家端每 2 秒轮询 API 刷新（SSE 已预留，前端实时订阅是后续优化项）
+- 商家端和顾客端使用 WebSocket 实时刷新，断线自动重连，并保留 15 秒兜底轮询
+- 顾客身份：小程序走微信 openid，H5 走设备游客 ID
 - 购物车仍保存在本机，不跨设备同步
 
 mock 模式：
@@ -289,6 +294,7 @@ npm run type-check       # TypeScript / Vue 模板类型检查
 # API 模式（需后端运行）
 npm run smoke:api        # 顾客 + 商家完整链路
 npm run smoke:api:admin  # 菜品 / 分类 / 桌台 / 登录 / 退出
+npm run smoke:realtime   # 顾客身份 / WebSocket / 历史订单
 
 # mock 模式（需先 npm run dev:h5:mock）
 npm run smoke
@@ -305,8 +311,8 @@ cd server && go build -o bin/api ./cmd/api
 
 - 商家端已有 JWT 登录，但只有初始 admin 账号，没有员工角色细分
 - 支付为模拟（前端 mock + 后端 mock），支付宝未接入
-- 前端实时刷新仍使用 2 秒轮询；后端 SSE 已就绪，前端订阅待接入
-- 顾客历史订单目前只展示当前桌台会话，跨会话历史需要设备/用户身份
+- WebSocket 鉴权 token 放在查询参数中，生产环境应使用 WSS 并注意日志脱敏
+- 微信登录需要后端配置 `WECHAT_APPID` / `WECHAT_SECRET`；未配置时小程序回退游客身份
 - 菜品图片在 API 模式会保存为 base64 文本；正式环境应改为对象存储并保存 URL
 - Docker 配置未在当前环境验证
 - 无优惠、会员、发票、后厨 KDS、打印
@@ -318,7 +324,7 @@ cd server && go build -o bin/api ./cmd/api
 
 完整版本计划见 [`ROADMAP.md`](ROADMAP.md)。
 
-1. **v0.2 前端接入**：核心已完成（API + 登录 + 轮询）；剩余 SSE 订阅、跨会话订单历史
+1. **v0.2 前端接入**：已完成（API + 顾客/商家登录 + WebSocket + 跨会话历史）
 2. **v0.3 真实支付**：微信登录、JSAPI 支付、回调、退款、对账
 3. **v0.4 生产化**：对象存储、RBAC、审计、备份、监控、Docker 部署、备案
 4. **v0.5 实时增强**：Redis pub/sub、WebSocket、后厨 KDS、打印

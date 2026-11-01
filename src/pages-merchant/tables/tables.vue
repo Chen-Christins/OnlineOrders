@@ -22,7 +22,7 @@ import {
 } from '@/types'
 import { elapsedText, formatDateTime, formatPrice } from '@/utils/format'
 
-useLiveRefresh(2000, loadAdminOverview)
+useLiveRefresh(15000, loadAdminOverview, { scope: 'admin' })
 
 const sheetVisible = ref(false)
 const selectedSessionId = ref('')

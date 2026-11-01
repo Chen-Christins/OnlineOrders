@@ -26,11 +26,15 @@ const specVisible = ref(false)
 const activeDish = ref<Dish | null>(null)
 const cartSheetVisible = ref(false)
 
-useLiveRefresh(2500, async () => {
-  if (!sessionId.value) return
-  await loadPublicData()
-  await loadSessionDetail(sessionId.value)
-})
+useLiveRefresh(
+  15000,
+  async () => {
+    if (!sessionId.value) return
+    await loadPublicData()
+    await loadSessionDetail(sessionId.value)
+  },
+  { scope: 'session', getSessionId: () => sessionId.value },
+)
 
 const config = computed(() => db.config)
 const session = computed(() =>

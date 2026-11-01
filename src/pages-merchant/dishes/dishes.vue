@@ -14,7 +14,7 @@ import { formatPrice } from '@/utils/format'
 
 const activeCategoryId = ref('all')
 
-useLiveRefresh(3000, loadAdminMenu)
+useLiveRefresh(30000, loadAdminMenu)
 
 const categories = computed(() =>
   db.categories.slice().sort((a, b) => a.sort - b.sort),

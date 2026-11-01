@@ -38,6 +38,20 @@
 | service_call_enabled | boolean | 是否允许呼叫 |
 | updated_at | timestamptz | 更新时间 |
 
+### customers
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| id | text PK | `cus_xxx` |
+| openid | text UNIQUE | 微信小程序 openid |
+| device_id | text UNIQUE | H5 游客设备 ID |
+| nickname | text | 昵称 |
+| avatar_url | text | 头像 |
+| created_at | timestamptz | 创建时间 |
+| last_login_at | timestamptz | 最近登录 |
+
+同一顾客通过 openid（小程序）或 device_id（H5）复用身份。
+
 ### staff_users
 
 | 字段 | 类型 | 说明 |
@@ -161,6 +175,7 @@ ON table_sessions(table_no) WHERE status <> 'closed';
 | served_at | timestamptz | 上菜时间 |
 | cancelled_at | timestamptz | 取消时间 |
 | cancel_reason | text | 取消原因 |
+| customer_id | text FK -> customers | 下单顾客，可空（兼容旧数据） |
 
 索引：
 

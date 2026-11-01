@@ -13,7 +13,8 @@
     "smoke:admin": "node scripts/smoke-admin.mjs",
     "dev:h5:mock": "VITE_USE_API=false uni",
     "smoke:api": "node scripts/smoke-api.mjs",
-    "smoke:api:admin": "node scripts/smoke-api-admin.mjs"
+    "smoke:api:admin": "node scripts/smoke-api-admin.mjs",
+    "smoke:realtime": "node scripts/smoke-realtime.mjs"
   },
   "dependencies": {
     "@dcloudio/uni-app": "3.0.0-5030420261029002",

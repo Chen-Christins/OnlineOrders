@@ -72,6 +72,63 @@ Content-Type: application/json
 
 Token 有效期 12 小时。
 
+### 顾客游客登录（H5）
+
+```http
+POST /api/v1/auth/guest
+Content-Type: application/json
+
+{ "deviceId": "dev_xxx" }
+```
+
+响应：
+
+```json
+{
+  "data": {
+    "token": "eyJ...",
+    "customer": {
+      "id": "cus_xxx",
+      "nickname": "",
+      "avatarUrl": "",
+      "createdAt": "..."
+    }
+  }
+}
+```
+
+同一 `deviceId` 会复用同一个顾客身份。
+
+### 微信小程序登录
+
+```http
+POST /api/v1/auth/wechat
+Content-Type: application/json
+
+{ "code": "wx.login 返回的 code" }
+```
+
+后端调用微信 `jscode2session` 换 openid，按 openid 复用顾客身份。
+
+- 未配置 `WECHAT_APPID` / `WECHAT_SECRET` 时返回 503 `wechat_not_configured`
+- 前端会回退到游客身份
+
+### 当前顾客
+
+```http
+GET /api/v1/me
+Authorization: Bearer <customer_token>
+```
+
+### 我的历史订单
+
+```http
+GET /api/v1/me/orders
+Authorization: Bearer <customer_token>
+```
+
+返回该顾客在所有桌台会话中下过的订单（含明细），按时间倒序。
+
 ---
 
 ## 顾客接口
@@ -387,6 +444,37 @@ GET /api/v1/events?tableNo=A03
 event: order.updated
 data: {"type":"order.updated","sessionId":"s_xxx","tableNo":"A03","orderId":"o_xxx","status":"cooking","at":"2026-11-02T10:03:00Z"}
 ```
+
+### 顾客 WebSocket
+
+```text
+ws://localhost:8080/api/v1/ws?scope=session&sessionId=s_xxx&token=<customer_token>
+```
+
+### 商家 WebSocket
+
+```text
+ws://localhost:8080/api/v1/ws?scope=admin&token=<staff_token>
+```
+
+消息为 JSON 事件，与 SSE 事件结构一致：
+
+```json
+{
+  "type": "order.updated",
+  "sessionId": "s_xxx",
+  "tableNo": "A03",
+  "orderId": "o_xxx",
+  "status": "cooking",
+  "at": "2026-11-02T10:03:00Z"
+}
+```
+
+- 客户端连接建立后会先收到 `{"type":"connected"}`
+- 服务端每 20 秒发送 WebSocket ping
+- H5 / 小程序均可使用 `uni.connectSocket`
+- 当前 token 通过查询参数传递，生产环境请使用 `wss://` 并注意日志脱敏
+- 断线重连由前端处理，同时保留低频轮询兜底
 
 事件类型：
 

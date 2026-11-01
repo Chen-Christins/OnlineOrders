@@ -14,7 +14,7 @@ import { requireStaff } from '@/services/auth'
 import { formatPrice, timeAgo, todayStart } from '@/utils/format'
 import { PAY_STATUS_LABEL } from '@/types'
 
-useLiveRefresh(2000, loadAdminData)
+useLiveRefresh(15000, loadAdminData, { scope: 'admin' })
 
 const todayOrders = computed(() =>
   db.orders.filter((order) => order.createdAt >= todayStart()),

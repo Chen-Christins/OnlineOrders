@@ -14,7 +14,7 @@ import { requireStaff } from '@/services/auth'
 import { useLiveRefresh } from '@/composables/useLiveRefresh'
 import type { Category } from '@/types'
 
-useLiveRefresh(3000, loadAdminMenu)
+useLiveRefresh(30000, loadAdminMenu)
 
 const newCategory = reactive({ name: '', icon: '🍽️' })
 

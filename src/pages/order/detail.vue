@@ -21,14 +21,18 @@ import { formatDateTime, formatPrice } from '@/utils/format'
 
 const orderId = ref('')
 
-useLiveRefresh(2000, () => {
-  if (!orderId.value) return Promise.resolve()
-  return loadOrderDetail(orderId.value)
-})
-
 const order = computed(() => (orderId.value ? findOrder(orderId.value) : undefined))
 const session = computed(() =>
   order.value ? findSession(order.value.sessionId) : undefined,
+)
+
+useLiveRefresh(
+  15000,
+  () => {
+    if (!orderId.value) return Promise.resolve()
+    return loadOrderDetail(orderId.value)
+  },
+  { scope: 'session', getSessionId: () => order.value?.sessionId || '' },
 )
 const sessionActive = computed(
   () => !!session.value && session.value.status !== 'closed',

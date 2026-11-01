@@ -1,4 +1,4 @@
-import type { StaffUser } from '@/types'
+import type { Customer, StaffUser } from '@/types'
 
 export const TOKEN_KEY = 'xiaoman_staff_token_v1'
 export const USER_KEY = 'xiaoman_staff_user_v1'
@@ -38,5 +38,47 @@ export function clearAuthSession(): void {
     uni.removeStorageSync(USER_KEY)
   } catch (error) {
     console.warn('[auth] 清理登录态失败', error)
+  }
+}
+
+
+export const CUSTOMER_TOKEN_KEY = 'xiaoman_customer_token_v1'
+export const CUSTOMER_USER_KEY = 'xiaoman_customer_user_v1'
+
+export function getCustomerToken(): string {
+  try {
+    return String(uni.getStorageSync(CUSTOMER_TOKEN_KEY) || '')
+  } catch (error) {
+    console.warn('[auth] 读取顾客 token 失败', error)
+    return ''
+  }
+}
+
+export function getCustomerUser(): Customer | null {
+  try {
+    const raw = uni.getStorageSync(CUSTOMER_USER_KEY)
+    if (!raw) return null
+    return typeof raw === 'string' ? (JSON.parse(raw) as Customer) : (raw as Customer)
+  } catch (error) {
+    console.warn('[auth] 读取顾客信息失败', error)
+    return null
+  }
+}
+
+export function setCustomerSession(token: string, customer: Customer): void {
+  try {
+    uni.setStorageSync(CUSTOMER_TOKEN_KEY, token)
+    uni.setStorageSync(CUSTOMER_USER_KEY, JSON.stringify(customer))
+  } catch (error) {
+    console.warn('[auth] 保存顾客登录态失败', error)
+  }
+}
+
+export function clearCustomerSession(): void {
+  try {
+    uni.removeStorageSync(CUSTOMER_TOKEN_KEY)
+    uni.removeStorageSync(CUSTOMER_USER_KEY)
+  } catch (error) {
+    console.warn('[auth] 清理顾客登录态失败', error)
   }
 }

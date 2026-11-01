@@ -94,7 +94,7 @@ func (s *Server) createOrder(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	order, err := s.store.CreateOrder(r.Context(), r.PathValue("id"), input)
+	order, err := s.store.CreateOrder(r.Context(), r.PathValue("id"), input, customerIDFrom(r.Context()))
 	if err != nil {
 		writeError(w, err)
 		return

@@ -206,6 +206,15 @@ type ServiceCall struct {
 	DoneAt    *time.Time `json:"doneAt,omitempty"`
 }
 
+type Customer struct {
+	ID        string    `json:"id"`
+	OpenID    string    `json:"-"`
+	DeviceID  string    `json:"-"`
+	Nickname  string    `json:"nickname"`
+	AvatarURL string    `json:"avatarUrl"`
+	CreatedAt time.Time `json:"createdAt"`
+}
+
 type StaffUser struct {
 	ID           string `json:"id"`
 	Username     string `json:"username"`

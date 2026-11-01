@@ -14,12 +14,14 @@ import (
 	"onlineorders/server/internal/domain"
 	"onlineorders/server/internal/events"
 	"onlineorders/server/internal/store"
+	"onlineorders/server/internal/wechat"
 )
 
 type Server struct {
 	store       *store.Store
 	auth        *auth.Manager
 	hub         *events.Hub
+	wechat      *wechat.Client
 	corsOrigins map[string]bool
 }
 
@@ -27,12 +29,12 @@ type contextKey string
 
 const claimsKey contextKey = "staff_claims"
 
-func New(storeInstance *store.Store, authManager *auth.Manager, hub *events.Hub, corsOrigins []string) *Server {
+func New(storeInstance *store.Store, authManager *auth.Manager, hub *events.Hub, wechatClient *wechat.Client, corsOrigins []string) *Server {
 	origins := make(map[string]bool, len(corsOrigins))
 	for _, origin := range corsOrigins {
 		origins[origin] = true
 	}
-	return &Server{store: storeInstance, auth: authManager, hub: hub, corsOrigins: origins}
+	return &Server{store: storeInstance, auth: authManager, hub: hub, wechat: wechatClient, corsOrigins: origins}
 }
 
 func (s *Server) Handler() http.Handler {
@@ -45,7 +47,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/sessions", s.createSession)
 	mux.HandleFunc("GET /api/v1/sessions/active", s.getActiveSession)
 	mux.HandleFunc("GET /api/v1/sessions/{id}", s.getSession)
-	mux.HandleFunc("POST /api/v1/sessions/{id}/orders", s.createOrder)
+	mux.Handle("POST /api/v1/sessions/{id}/orders", s.optionalCustomer(http.HandlerFunc(s.createOrder)))
 	mux.HandleFunc("POST /api/v1/sessions/{id}/pay", s.paySession)
 	mux.HandleFunc("GET /api/v1/orders/{id}", s.getOrder)
 	mux.HandleFunc("POST /api/v1/orders/{id}/pay", s.payOrder)
@@ -53,6 +55,11 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/service-calls", s.createServiceCall)
 	mux.HandleFunc("GET /api/v1/events", s.publicEvents)
 	mux.HandleFunc("POST /api/v1/auth/login", s.login)
+	mux.HandleFunc("POST /api/v1/auth/guest", s.guestLogin)
+	mux.HandleFunc("POST /api/v1/auth/wechat", s.wechatLogin)
+	mux.Handle("GET /api/v1/me", s.requireCustomer(http.HandlerFunc(s.me)))
+	mux.Handle("GET /api/v1/me/orders", s.requireCustomer(http.HandlerFunc(s.myOrders)))
+	mux.HandleFunc("GET /api/v1/ws", s.websocket)
 
 	admin := http.NewServeMux()
 	admin.HandleFunc("GET /api/v1/admin/dashboard", s.adminDashboard)
@@ -146,6 +153,10 @@ func (s *Server) requireAuth(next http.Handler) http.Handler {
 			writeError(w, domain.NewError(401, "unauthorized", "登录已过期，请重新登录"))
 			return
 		}
+		if claims.Role == "customer" || claims.Role == "" {
+			writeError(w, domain.NewError(403, "forbidden", "没有商家权限"))
+			return
+		}
 		ctx := context.WithValue(r.Context(), claimsKey, claims)
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
@@ -154,6 +165,43 @@ func (s *Server) requireAuth(next http.Handler) http.Handler {
 func claimsFrom(ctx context.Context) *auth.Claims {
 	claims, _ := ctx.Value(claimsKey).(*auth.Claims)
 	return claims
+}
+
+func (s *Server) optionalCustomer(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		header := r.Header.Get("Authorization")
+		if strings.HasPrefix(header, "Bearer ") {
+			if claims, err := s.auth.Parse(strings.TrimSpace(strings.TrimPrefix(header, "Bearer "))); err == nil && claims.Role == "customer" {
+				ctx := context.WithValue(r.Context(), claimsKey, claims)
+				r = r.WithContext(ctx)
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (s *Server) requireCustomer(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		header := r.Header.Get("Authorization")
+		if !strings.HasPrefix(header, "Bearer ") {
+			writeError(w, domain.NewError(401, "unauthorized", "请先登录"))
+			return
+		}
+		claims, err := s.auth.Parse(strings.TrimSpace(strings.TrimPrefix(header, "Bearer ")))
+		if err != nil || claims.Role != "customer" {
+			writeError(w, domain.NewError(401, "unauthorized", "登录已过期，请重新登录"))
+			return
+		}
+		ctx := context.WithValue(r.Context(), claimsKey, claims)
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
+}
+
+func customerIDFrom(ctx context.Context) string {
+	if claims := claimsFrom(ctx); claims != nil && claims.Role == "customer" {
+		return claims.CustomerID
+	}
+	return ""
 }
 
 func writeJSON(w http.ResponseWriter, status int, payload any) {

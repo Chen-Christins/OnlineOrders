@@ -22,6 +22,7 @@
 ## 已实现
 
 ### 顾客接口
+- 微信静默登录（code2session） / H5 游客身份
 - 菜单、分类、桌台、店铺配置
 - 开台 / 加入进行中的桌台会话
 - 多轮下单、规格校验、服务端计价
@@ -123,6 +124,8 @@ go build -trimpath -ldflags="-s -w" -o bin/api ./cmd/api
 | `ADMIN_USERNAME` | `admin` | 初始管理员 |
 | `ADMIN_PASSWORD` | `admin123` | 初始密码，生产必须替换 |
 | `PAYMENT_MODE` | `mock` | `mock` 或 `wechat`（占位） |
+| `WECHAT_APPID` | 空 | 小程序 AppID，微信登录用 |
+| `WECHAT_SECRET` | 空 | 小程序 Secret，微信登录用 |
 
 ## API 文档
 
@@ -212,8 +215,10 @@ server/
 
 ## 当前限制
 
-- 前端核心流程已接入 API；SSE 实时订阅、跨会话历史订单尚未接入
+- 前端核心流程已接入 API；WebSocket 实时刷新、跨会话历史订单已完成
 - 没有真实微信支付；微信 Provider 为占位，当前为后端 mock 支付
+- 微信登录需要配置 `WECHAT_APPID` / `WECHAT_SECRET`，未配置时前端回退游客身份
+- WebSocket token 放在查询参数，生产环境需使用 WSS 并做日志脱敏
 - 没有菜品图片上传；目前接受 `imageUrl`
 - 没有员工角色细分（目前只有 admin 种子账号，登录态已接入）
 - SSE 是进程内 Hub，多实例部署需要 Redis pub/sub

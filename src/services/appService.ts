@@ -84,6 +84,14 @@ export async function loadActiveSession(
   return session ? mockSessionView(session) : undefined
 }
 
+export async function loadCustomerOrders(): Promise<void> {
+  if (USE_API) {
+    await apiData.loadCustomerOrders()
+  } else {
+    refreshDb()
+  }
+}
+
 export async function loadOrderDetail(orderId: string): Promise<Order> {
   if (USE_API) return apiData.loadOrderDetail(orderId)
   refreshDb()

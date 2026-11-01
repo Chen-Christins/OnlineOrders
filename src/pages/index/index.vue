@@ -9,7 +9,7 @@ const selectedTable = ref('')
 const tables = computed(() => db.tables)
 const config = computed(() => db.config)
 
-useLiveRefresh(3000, loadPublicData)
+useLiveRefresh(15000, loadPublicData)
 
 function sessionOf(tableNo: string) {
   return db.sessions.find((s) => s.tableNo === tableNo && s.status !== 'closed')

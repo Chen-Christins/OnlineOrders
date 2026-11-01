@@ -20,7 +20,7 @@ const bill = computed(() =>
   session.value ? calcSessionBill(session.value.id) : null,
 )
 
-useLiveRefresh(3000, async () => {
+useLiveRefresh(10000, async () => {
   if (!tableNo.value) return
   await loadTables()
   await loadActiveSession(tableNo.value)

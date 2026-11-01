@@ -171,6 +171,13 @@ export interface DashboardStats {
   pendingCalls: number
 }
 
+export interface Customer {
+  id: string
+  nickname: string
+  avatarUrl: string
+  createdAt?: string
+}
+
 export interface StaffUser {
   id: string
   username: string
@@ -189,6 +196,7 @@ export interface Database {
   sessions: TableSession[]
   orders: Order[]
   serviceCalls: ServiceCall[]
+  customerOrders?: Order[]
   dashboard?: DashboardStats
 }
 
