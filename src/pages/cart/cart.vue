@@ -84,8 +84,17 @@ onLoad((query: any) => {
 
       <view class="cart-list">
         <view v-for="item in cart.items" :key="item.key" class="cart-item">
-          <view class="item-emoji" :style="{ background: item.color }">
-            {{ item.emoji }}
+          <view
+            class="item-emoji"
+            :style="item.image ? undefined : { background: item.color }"
+          >
+            <image
+              v-if="item.image"
+              :src="item.image"
+              mode="aspectFill"
+              class="item-image"
+            />
+            <template v-else>{{ item.emoji }}</template>
           </view>
           <view class="item-main">
             <view class="row between">
@@ -93,7 +102,11 @@ onLoad((query: any) => {
               <text class="item-remove" @tap="removeItem(item.key)">移除</text>
             </view>
             <view v-if="item.options.length" class="item-options">
-              {{ item.options.map((o) => o.optionName).join(' / ') }}
+              {{
+                item.options
+                  .map((o) => `${o.groupName}：${o.optionName}`)
+                  .join(' · ')
+              }}
             </view>
             <view v-if="item.note" class="item-note">备注：{{ item.note }}</view>
             <view class="item-foot">
@@ -203,6 +216,11 @@ onLoad((query: any) => {
   justify-content: center;
   font-size: 60rpx;
   flex-shrink: 0;
+}
+
+.item-image {
+  width: 100%;
+  height: 100%;
 }
 
 .item-main {

@@ -34,6 +34,7 @@ export function createOrder(input: CreateOrderInput): Order {
   const orderItems: OrderItem[] = input.items.map((item) => ({
     dishId: item.dishId,
     name: item.name,
+    image: item.image,
     emoji: item.emoji,
     unitPrice: item.unitPrice,
     qty: item.qty,

@@ -82,7 +82,15 @@ function goHome() {
               :key="index"
               class="dish-line"
             >
-              <text class="dish-emoji">{{ item.emoji }}</text>
+              <view class="dish-emoji">
+                <image
+                  v-if="item.image"
+                  :src="item.image"
+                  mode="aspectFill"
+                  class="dish-image"
+                />
+                <template v-else>{{ item.emoji }}</template>
+              </view>
               <text class="dish-name ellipsis">{{ item.name }}</text>
               <text class="dish-qty">x{{ item.qty }}</text>
             </view>
@@ -224,6 +232,19 @@ function goHome() {
 
 .dish-emoji {
   font-size: 24rpx;
+  width: 32rpx;
+  height: 32rpx;
+  border-radius: 6rpx;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.dish-image {
+  width: 100%;
+  height: 100%;
 }
 
 .dish-name {

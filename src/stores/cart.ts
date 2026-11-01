@@ -103,6 +103,7 @@ export const useCartStore = defineStore('cart', {
         key,
         dishId: dish.id,
         name: dish.name,
+        image: dish.image,
         emoji: dish.emoji,
         color: dish.color,
         basePrice: dish.price,
@@ -147,6 +148,7 @@ export const useCartStore = defineStore('cart', {
       items: Array<{
         dishId: string
         name: string
+        image?: string
         emoji: string
         unitPrice: number
         qty: number
@@ -175,6 +177,7 @@ export const useCartStore = defineStore('cart', {
           key,
           dishId: source.dishId,
           name: source.name,
+          image: source.image,
           emoji: source.emoji,
           color: '#FFF3D6',
           basePrice: source.unitPrice,

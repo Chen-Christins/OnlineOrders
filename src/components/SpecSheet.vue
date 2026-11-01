@@ -70,6 +70,12 @@ const unitPrice = computed(() => {
 
 const totalPrice = computed(() => unitPrice.value * qty.value)
 
+const selectedSummary = computed(() =>
+  selectedOptions.value
+    .map((option) => `${option.groupName}：${option.optionName}`)
+    .join(' · '),
+)
+
 function toggleOption(groupId: string, optionId: string) {
   if (!props.dish) return
   const group = props.dish.specGroups.find((item) => item.id === groupId)
@@ -120,8 +126,17 @@ function confirm() {
     <view class="spec-mask" @tap="emit('close')" />
     <view class="spec-sheet">
       <view class="spec-head">
-        <view class="dish-emoji" :style="{ background: dish.color }">
-          {{ dish.emoji }}
+        <view
+          class="dish-emoji"
+          :style="dish.image ? undefined : { background: dish.color }"
+        >
+          <image
+            v-if="dish.image"
+            :src="dish.image"
+            mode="aspectFill"
+            class="dish-image"
+          />
+          <template v-else>{{ dish.emoji }}</template>
         </view>
         <view class="grow">
           <view class="dish-name">{{ dish.name }}</view>
@@ -169,6 +184,11 @@ function confirm() {
         </view>
       </scroll-view>
 
+      <view v-if="selectedOptions.length" class="spec-selected">
+        <text class="spec-selected-label">已选</text>
+        <text class="spec-selected-value ellipsis">{{ selectedSummary }}</text>
+      </view>
+
       <view class="spec-foot">
         <view class="qty">
           <view class="qty-btn" @tap="changeQty(-1)">−</view>
@@ -211,7 +231,7 @@ function confirm() {
   transform: translateX(-50%);
   background: $card;
   border-radius: 40rpx 40rpx 0 0;
-  padding-bottom: calc(env(safe-area-inset-bottom) + 20rpx);
+  padding-bottom: calc(env(safe-area-inset-bottom) + 28rpx);
   display: flex;
   flex-direction: column;
   max-height: 82vh;
@@ -233,6 +253,11 @@ function confirm() {
   justify-content: center;
   font-size: 56rpx;
   flex-shrink: 0;
+}
+
+.dish-image {
+  width: 100%;
+  height: 100%;
 }
 
 .dish-name {
@@ -329,11 +354,31 @@ function confirm() {
   font-size: 26rpx;
 }
 
+.spec-selected {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  padding: 0 32rpx 16rpx;
+  font-size: 22rpx;
+}
+
+.spec-selected-label {
+  flex-shrink: 0;
+  color: $muted;
+}
+
+.spec-selected-value {
+  flex: 1;
+  min-width: 0;
+  color: $text-2;
+  font-weight: 600;
+}
+
 .spec-foot {
   display: flex;
   align-items: center;
   gap: 24rpx;
-  padding: 20rpx 32rpx 0;
+  padding: 20rpx 32rpx 4rpx;
   border-top: 2rpx solid $line;
 }
 
@@ -387,7 +432,7 @@ function confirm() {
   max-width: calc(100vw - 48px);
   max-height: 84vh;
   border-radius: 32rpx;
-  padding-bottom: 0;
+  padding-bottom: 24rpx;
 }
 /* #endif */
 </style>

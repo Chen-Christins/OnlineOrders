@@ -133,8 +133,17 @@ function handleSoldOut(id: string) {
         :class="{ off: dish.status === 'off' }"
       >
         <view class="dish-top">
-          <view class="dish-emoji" :style="{ background: dish.color }">
-            {{ dish.emoji }}
+          <view
+            class="dish-emoji"
+            :style="dish.image ? undefined : { background: dish.color }"
+          >
+            <image
+              v-if="dish.image"
+              :src="dish.image"
+              mode="aspectFill"
+              class="dish-thumb"
+            />
+            <template v-else>{{ dish.emoji }}</template>
           </view>
           <view class="dish-main">
             <view class="row between">
@@ -313,6 +322,11 @@ function handleSoldOut(id: string) {
   justify-content: center;
   font-size: 54rpx;
   flex-shrink: 0;
+}
+
+.dish-thumb {
+  width: 100%;
+  height: 100%;
 }
 
 .dish-main {

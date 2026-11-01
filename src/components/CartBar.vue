@@ -9,23 +9,32 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: 'action'): void
+  (e: 'open'): void
 }>()
 
 function handleAction() {
   if (props.count <= 0) return
   emit('action')
 }
+
+function handleOpen() {
+  if (props.count <= 0) return
+  emit('open')
+}
 </script>
 
 <template>
   <view class="cart-bar">
-    <view class="cart-icon">
-      🛒
-      <view v-if="count > 0" class="cart-count">{{ count }}</view>
-    </view>
-    <view class="cart-total">
-      <text class="total-label">合计</text>
-      <text class="price">{{ formatPrice(total) }}</text>
+    <view class="cart-left" @tap="handleOpen">
+      <view class="cart-icon">
+        🛒
+        <view v-if="count > 0" class="cart-count">{{ count }}</view>
+      </view>
+      <view class="cart-total">
+        <text class="total-label">合计</text>
+        <text class="price">{{ formatPrice(total) }}</text>
+        <text v-if="count > 0" class="cart-hint">查看 ›</text>
+      </view>
     </view>
     <view
       class="cart-action"
@@ -55,11 +64,20 @@ function handleAction() {
   box-shadow: 0 16rpx 40rpx rgba(43, 33, 28, 0.25);
 }
 
+.cart-left {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  height: 100%;
+}
+
 .cart-icon {
   position: relative;
   font-size: 42rpx;
   width: 68rpx;
   text-align: center;
+  flex-shrink: 0;
 }
 
 .cart-count {
@@ -85,6 +103,12 @@ function handleAction() {
   display: flex;
   align-items: baseline;
   gap: 12rpx;
+}
+
+.cart-hint {
+  font-size: 20rpx;
+  color: rgba(255, 255, 255, 0.5);
+  flex-shrink: 0;
 }
 
 .total-label {

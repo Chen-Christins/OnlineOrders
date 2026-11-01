@@ -82,9 +82,27 @@ try {
   await customer.locator('.dish', { hasText: '招牌红烧肉' }).click()
   await assertVisible(customer, '.spec-sheet', '打开规格弹窗')
   await customer.locator('.spec-sheet .option', { hasText: '大份' }).click()
+  await assertText(
+    customer,
+    '.spec-selected-value',
+    '份量：大份',
+    '规格弹窗展示已选规格',
+  )
   await shot(customer, '03-spec')
   await customer.locator('.spec-sheet .add-btn').click()
-  await customer.waitForTimeout(500)
+  await customer.waitForTimeout(800)
+
+  await customer.locator('.cart-left').click()
+  await assertVisible(customer, '.cart-sheet', '打开购物车列表')
+  await assertText(
+    customer,
+    '.cart-row .row-options',
+    '份量：大份',
+    '购物车列表展示已选规格',
+  )
+  await shot(customer, '03b-cart-sheet')
+  await customer.locator('.cart-sheet .close-btn').click()
+  await customer.waitForTimeout(400)
 
   // 无规格菜
   await customer.locator('.cat-item', { hasText: '主食' }).click()

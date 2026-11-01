@@ -23,8 +23,17 @@ function handleAdd() {
     :class="{ disabled: dish.soldOut || dish.status === 'off' }"
     @tap="handleAdd"
   >
-    <view class="dish-emoji" :style="{ background: dish.color }">
-      {{ dish.emoji }}
+    <view
+      class="dish-emoji"
+      :style="dish.image ? undefined : { background: dish.color }"
+    >
+      <image
+        v-if="dish.image"
+        :src="dish.image"
+        mode="aspectFill"
+        class="dish-image"
+      />
+      <template v-else>{{ dish.emoji }}</template>
       <view v-if="dish.soldOut" class="sold-out">已售罄</view>
     </view>
 
@@ -80,6 +89,11 @@ function handleAdd() {
   font-size: 76rpx;
   flex-shrink: 0;
   overflow: hidden;
+}
+
+.dish-image {
+  width: 100%;
+  height: 100%;
 }
 
 .sold-out {

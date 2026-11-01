@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { db, resetDb } from '@/services/db'
+import FontSizePicker from '@/components/FontSizePicker.vue'
 import { useCartStore } from '@/stores/cart'
 import { calcSessionBill, findSession } from '@/services/sessionService'
 import { formatPrice } from '@/utils/format'
@@ -109,6 +110,13 @@ function showAbout() {
         <view class="mini-btn primary" @tap="goCurrentBill">查看账单</view>
       </view>
     </view>
+
+    <!-- #ifdef H5 -->
+    <view class="card font-card">
+      <view class="section-title">字体大小</view>
+      <FontSizePicker />
+    </view>
+    <!-- #endif -->
 
     <view class="card menu-card">
       <view class="menu-row" @tap="goOrderList">
@@ -284,6 +292,10 @@ function showAbout() {
 .mini-btn.primary {
   background: #fff;
   color: $brand-dark;
+}
+
+.font-card {
+  margin-top: 20rpx;
 }
 
 .menu-card {

@@ -23,6 +23,37 @@ export function addTable(table: TableInfo): void {
   })
 }
 
+export interface UpdateTableInput {
+  no: string
+  seats: number
+  zone: string
+}
+
+export function updateTable(originalNo: string, patch: UpdateTableInput): void {
+  const table = db.tables.find((item) => item.no === originalNo)
+  if (!table) throw new Error('桌台不存在')
+
+  const nextNo = patch.no.trim().toUpperCase()
+  if (!nextNo) throw new Error('桌号不能为空')
+
+  if (nextNo !== originalNo) {
+    const busy = db.sessions.some(
+      (session) =>
+        session.tableNo === originalNo && session.status !== 'closed',
+    )
+    if (busy) throw new Error('该桌台正在使用，请先清台再修改桌号')
+    if (db.tables.some((item) => item.no === nextNo)) {
+      throw new Error('桌号已存在')
+    }
+  }
+
+  mutate(() => {
+    table.no = nextNo
+    table.seats = Number(patch.seats) || 4
+    table.zone = patch.zone.trim() || '大厅'
+  })
+}
+
 export function removeTable(no: string): void {
   const active = db.sessions.some(
     (session) => session.tableNo === no && session.status !== 'closed',

@@ -1,3 +1,9 @@
+/* #ifdef H5 */
+:root {
+  --font-scale: 1;
+}
+/* #endif */
+
 page {
   background: $bg;
   color: $text;

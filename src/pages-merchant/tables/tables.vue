@@ -95,6 +95,10 @@ function openTable(tableNo: string) {
   }
 }
 
+function goSettings() {
+  uni.navigateTo({ url: '/pages-merchant/settings/settings' })
+}
+
 function viewTable(tableNo: string) {
   const session = sessionFor(tableNo)
   if (!session) {
@@ -162,7 +166,10 @@ function clearTable(tableNo: string) {
           空闲 {{ freeCount }} · 就餐中 {{ diningCount }} · 待结账 {{ settlingCount }}
         </view>
       </view>
-      <view class="head-badge">{{ db.tables.length }} 桌</view>
+      <view class="head-actions">
+        <view class="head-badge">{{ db.tables.length }} 桌</view>
+        <view class="manage-btn" @tap="goSettings">管理桌台</view>
+      </view>
     </view>
 
     <view class="table-grid">
@@ -341,9 +348,16 @@ function clearTable(tableNo: string) {
   color: $muted;
 }
 
-.head-badge {
+.head-actions {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
   flex-shrink: 0;
   margin-top: 10rpx;
+}
+
+.head-badge {
+  flex-shrink: 0;
   padding: 6rpx 18rpx;
   border-radius: 999rpx;
   background: $card;
@@ -351,6 +365,19 @@ function clearTable(tableNo: string) {
   font-size: 21rpx;
   color: $text-2;
   font-weight: 600;
+}
+
+.manage-btn {
+  flex-shrink: 0;
+  height: 60rpx;
+  padding: 0 22rpx;
+  border-radius: 999rpx;
+  background: $brand;
+  color: #fff;
+  font-size: 22rpx;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
 }
 
 .table-grid {

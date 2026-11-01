@@ -1,12 +1,15 @@
 <script setup lang="ts">
-import { reactive } from 'vue'
+import { reactive, ref } from 'vue'
 import { db, resetDb } from '@/services/db'
 import {
   addTable,
   removeTable,
   updateConfig,
+  updateTable,
 } from '@/services/adminService'
+import type { TableInfo } from '@/types'
 import { useCartStore } from '@/stores/cart'
+import FontSizePicker from '@/components/FontSizePicker.vue'
 
 const cart = useCartStore()
 
@@ -22,6 +25,13 @@ const form = reactive({
 })
 
 const newTable = reactive({
+  no: '',
+  seats: '4',
+  zone: '大厅',
+})
+
+const editingTableNo = ref('')
+const tableDraft = reactive({
   no: '',
   seats: '4',
   zone: '大厅',
@@ -71,6 +81,34 @@ function save() {
     serviceCallEnabled: form.serviceCallEnabled,
   })
   uni.showToast({ title: '设置已保存', icon: 'success' })
+}
+
+function startEditTable(table: TableInfo) {
+  editingTableNo.value = table.no
+  tableDraft.no = table.no
+  tableDraft.seats = String(table.seats)
+  tableDraft.zone = table.zone
+}
+
+function cancelEditTable() {
+  editingTableNo.value = ''
+}
+
+function saveEditTable() {
+  try {
+    updateTable(editingTableNo.value, {
+      no: tableDraft.no,
+      seats: Number(tableDraft.seats) || 4,
+      zone: tableDraft.zone,
+    })
+    editingTableNo.value = ''
+    uni.showToast({ title: '桌台已更新', icon: 'success' })
+  } catch (error) {
+    uni.showToast({
+      title: error instanceof Error ? error.message : '保存失败',
+      icon: 'none',
+    })
+  }
 }
 
 function handleAddTable() {
@@ -200,6 +238,13 @@ function resetDemo() {
       </view>
     </view>
 
+    <!-- #ifdef H5 -->
+    <view class="card">
+      <view class="section-title">字体大小</view>
+      <FontSizePicker />
+    </view>
+    <!-- #endif -->
+
     <view class="card">
       <view class="row between">
         <text class="section-title no-margin">桌台管理</text>
@@ -229,17 +274,59 @@ function resetDemo() {
       </view>
 
       <view class="table-list">
-        <view v-for="table in db.tables" :key="table.no" class="table-row">
-          <view class="table-badge">{{ table.no }}</view>
-          <view class="grow">
-            <view class="table-name">{{ table.no }} 桌</view>
-            <view class="table-meta">
-              {{ table.seats }} 人 · {{ table.zone }}
-              <text v-if="isTableBusy(table.no)" class="busy">使用中</text>
+        <view
+          v-for="table in db.tables"
+          :key="table.no"
+          class="table-row"
+          :class="{ editing: editingTableNo === table.no }"
+        >
+          <template v-if="editingTableNo === table.no">
+            <view class="edit-fields">
+              <input
+                v-model="tableDraft.no"
+                class="input edit-no"
+                maxlength="4"
+                placeholder="桌号"
+              />
+              <input
+                v-model="tableDraft.seats"
+                class="input edit-seats"
+                type="number"
+                placeholder="座位"
+              />
+              <input
+                v-model="tableDraft.zone"
+                class="input edit-zone"
+                maxlength="8"
+                placeholder="区域"
+              />
             </view>
-          </view>
-          <view class="table-delete" @tap="handleRemoveTable(table.no)">删除</view>
+            <view class="table-edit-actions">
+              <view class="table-cancel" @tap="cancelEditTable">取消</view>
+              <view class="table-save" @tap="saveEditTable">保存</view>
+            </view>
+          </template>
+          <template v-else>
+            <view class="table-badge">{{ table.no }}</view>
+            <view class="grow">
+              <view class="table-name">{{ table.no }} 桌</view>
+              <view class="table-meta">
+                {{ table.seats }} 人 · {{ table.zone }}
+                <text v-if="isTableBusy(table.no)" class="busy">使用中</text>
+              </view>
+            </view>
+            <view class="table-actions">
+              <view class="table-edit" @tap="startEditTable(table)">编辑</view>
+              <view class="table-delete" @tap="handleRemoveTable(table.no)">
+                删除
+              </view>
+            </view>
+          </template>
         </view>
+      </view>
+
+      <view class="table-tip">
+        使用中的桌台可以修改座位数和区域；修改桌号需要先清台。修改桌号后，旧桌码需要重新生成。
       </view>
     </view>
 
@@ -411,11 +498,103 @@ function resetDemo() {
   font-weight: 600;
 }
 
+.table-row.editing {
+  flex-wrap: wrap;
+  background: #faf6f2;
+  border-radius: 16rpx;
+  padding: 14rpx;
+  border-bottom: none;
+}
+
+.edit-fields {
+  display: flex;
+  gap: 8rpx;
+  width: 100%;
+}
+
+.edit-no {
+  width: 110rpx;
+  height: 68rpx;
+  flex-shrink: 0;
+  text-align: center;
+  background: #fff;
+  font-size: 24rpx;
+}
+
+.edit-seats {
+  width: 100rpx;
+  height: 68rpx;
+  flex-shrink: 0;
+  text-align: center;
+  background: #fff;
+  font-size: 24rpx;
+}
+
+.edit-zone {
+  flex: 1;
+  min-width: 0;
+  height: 68rpx;
+  background: #fff;
+  font-size: 24rpx;
+}
+
+.table-edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10rpx;
+  width: 100%;
+  margin-top: 12rpx;
+}
+
+.table-cancel,
+.table-save {
+  height: 56rpx;
+  padding: 0 26rpx;
+  border-radius: 999rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22rpx;
+  font-weight: 600;
+}
+
+.table-cancel {
+  background: #f2ece7;
+  color: $text-2;
+}
+
+.table-save {
+  background: $brand;
+  color: #fff;
+}
+
+.table-actions {
+  display: flex;
+  gap: 8rpx;
+  flex-shrink: 0;
+}
+
+.table-edit {
+  flex-shrink: 0;
+  font-size: 21rpx;
+  color: $brand;
+  padding: 10rpx;
+}
+
 .table-delete {
   flex-shrink: 0;
   font-size: 21rpx;
   color: $danger;
   padding: 10rpx;
+}
+
+.table-tip {
+  margin-top: 14rpx;
+  padding-top: 14rpx;
+  border-top: 2rpx solid #f8f2ed;
+  font-size: 19rpx;
+  color: $muted;
+  line-height: 1.6;
 }
 
 .pay-note {
@@ -472,8 +651,6 @@ function resetDemo() {
   right: 0;
   bottom: 0;
   z-index: 30;
-  max-width: 1180px;
-  margin: 0 auto;
   padding: 18rpx 24rpx calc(env(safe-area-inset-bottom) + 18rpx);
   background: rgba(255, 255, 255, 0.97);
   border-top: 2rpx solid $line;

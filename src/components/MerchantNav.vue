@@ -59,18 +59,20 @@ function go(item: (typeof items)[number]) {
 
 <template>
   <view class="merchant-nav">
-    <view
-      v-for="item in items"
-      :key="item.key"
-      class="nav-item"
-      :class="{ active: item.key === active }"
-      @tap="go(item)"
-    >
-      <view class="nav-icon">
-        {{ item.icon }}
-        <view v-if="item.badge" class="nav-badge">{{ item.badge }}</view>
+    <view class="merchant-nav-inner">
+      <view
+        v-for="item in items"
+        :key="item.key"
+        class="nav-item"
+        :class="{ active: item.key === active }"
+        @tap="go(item)"
+      >
+        <view class="nav-icon">
+          {{ item.icon }}
+          <view v-if="item.badge" class="nav-badge">{{ item.badge }}</view>
+        </view>
+        <text class="nav-label">{{ item.label }}</text>
       </view>
-      <text class="nav-label">{{ item.label }}</text>
     </view>
   </view>
 </template>
@@ -82,13 +84,18 @@ function go(item: (typeof items)[number]) {
   right: 0;
   bottom: 0;
   z-index: 30;
-  max-width: 1180px;
-  margin: 0 auto;
   display: flex;
+  justify-content: center;
   background: rgba(255, 255, 255, 0.97);
   border-top: 2rpx solid $line;
   padding: 12rpx 0 calc(env(safe-area-inset-bottom) + 8rpx);
   backdrop-filter: blur(16rpx);
+}
+
+.merchant-nav-inner {
+  display: flex;
+  width: 100%;
+  max-width: 1180px;
 }
 
 .nav-item {

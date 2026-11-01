@@ -224,14 +224,22 @@ onLoad((query: any) => {
       </view>
 
       <view v-for="(item, index) in order.items" :key="index" class="order-item">
-        <view class="item-emoji">{{ item.emoji }}</view>
+        <view class="item-emoji">
+          <image
+            v-if="item.image"
+            :src="item.image"
+            mode="aspectFill"
+            class="item-image"
+          />
+          <template v-else>{{ item.emoji }}</template>
+        </view>
         <view class="grow">
           <view class="row between">
             <text class="item-name ellipsis">{{ item.name }}</text>
             <text class="item-qty">x{{ item.qty }}</text>
           </view>
           <view v-if="item.options.length" class="item-sub">
-            {{ item.options.map((o) => o.optionName).join(' / ') }}
+            {{ item.options.map((o) => `${o.groupName}：${o.optionName}`).join(' · ') }}
           </view>
           <view v-if="item.note" class="item-note">备注：{{ item.note }}</view>
         </view>
@@ -460,6 +468,11 @@ onLoad((query: any) => {
   justify-content: center;
   font-size: 38rpx;
   flex-shrink: 0;
+}
+
+.item-image {
+  width: 100%;
+  height: 100%;
 }
 
 .item-name {

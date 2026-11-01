@@ -301,12 +301,15 @@ onLoad((query: any) => {
 .table-grid {
   display: flex;
   flex-wrap: wrap;
-  gap: 16rpx;
+  align-content: flex-start;
+  justify-content: space-between;
 }
 
 .table-chip {
   position: relative;
-  width: calc(33.333% - 11rpx);
+  flex: 0 0 32%;
+  width: 32%;
+  margin-bottom: 16rpx;
   padding: 18rpx 10rpx;
   border-radius: 20rpx;
   background: #f8f4f0;

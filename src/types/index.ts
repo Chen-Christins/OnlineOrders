@@ -52,6 +52,8 @@ export interface Dish {
   name: string
   description: string
   price: number
+  /** 图片 URL 或 base64 data URL；为空时使用 emoji + 色块 */
+  image?: string
   emoji: string
   color: string
   tags: string[]
@@ -65,6 +67,7 @@ export interface CartItem {
   key: string
   dishId: ID
   name: string
+  image?: string
   emoji: string
   color: string
   basePrice: number
@@ -77,6 +80,7 @@ export interface CartItem {
 export interface OrderItem {
   dishId: ID
   name: string
+  image?: string
   emoji: string
   unitPrice: number
   qty: number

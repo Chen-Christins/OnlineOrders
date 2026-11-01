@@ -9,6 +9,7 @@ import {
 } from '@/services/adminService'
 import type { Dish, SpecGroup } from '@/types'
 import { makeId } from '@/utils/id'
+import { pickDishImage } from '@/utils/image'
 
 interface FormOption {
   id: string
@@ -32,6 +33,7 @@ const form = reactive({
   categoryId: '',
   price: '',
   description: '',
+  image: '',
   emoji: '🍽️',
   color: '#FDE7E1',
   tagsText: '',
@@ -101,6 +103,31 @@ function removeOption(groupIndex: number, optionIndex: number) {
   form.specGroups[groupIndex].options.splice(optionIndex, 1)
 }
 
+async function chooseImage() {
+  let image = ''
+  let errorMessage = ''
+  try {
+    uni.showLoading({ title: '处理图片…', mask: true })
+    image = await pickDishImage()
+  } catch (error) {
+    errorMessage = error instanceof Error ? error.message : ''
+  } finally {
+    uni.hideLoading()
+  }
+
+  if (errorMessage) {
+    uni.showToast({ title: errorMessage, icon: 'none' })
+    return
+  }
+  if (!image) return
+  if (image.length > 500000) {
+    uni.showToast({ title: '图片过大，请换一张', icon: 'none' })
+    return
+  }
+  form.image = image
+  uni.showToast({ title: '图片已就绪', icon: 'none' })
+}
+
 function setGroupType(group: FormGroup, type: 'single' | 'multi') {
   group.type = type
   group.max = type === 'single' ? 1 : group.max && group.max !== 1 ? group.max : 3
@@ -154,6 +181,7 @@ function save() {
     name: form.name.trim(),
     description: form.description.trim(),
     price: Math.round(price * 100) / 100,
+    image: form.image || undefined,
     emoji: form.emoji.trim() || '🍽️',
     color: form.color,
     tags: form.tagsText
@@ -202,6 +230,7 @@ onLoad((query: any) => {
     form.categoryId = dish.categoryId
     form.price = String(dish.price)
     form.description = dish.description
+    form.image = dish.image || ''
     form.emoji = dish.emoji
     form.color = dish.color
     form.tagsText = dish.tags.join('，')
@@ -282,6 +311,33 @@ onLoad((query: any) => {
           placeholder="招牌，下饭，微辣"
           maxlength="40"
         />
+      </view>
+
+      <view class="field">
+        <view class="row between image-label-row">
+          <text class="field-label no-margin">菜品图片</text>
+          <text class="field-hint">可选，设置后优先展示</text>
+        </view>
+        <view class="image-editor">
+          <view class="image-preview" :style="{ background: form.color }">
+            <image
+              v-if="form.image"
+              :src="form.image"
+              mode="aspectFill"
+              class="preview-img"
+            />
+            <text v-else class="preview-emoji">{{ form.emoji }}</text>
+          </view>
+          <view class="image-actions">
+            <view class="image-btn primary" @tap="chooseImage">上传图片</view>
+            <view v-if="form.image" class="image-btn" @tap="form.image = ''">
+              移除图片
+            </view>
+            <view class="image-tip">
+              演示环境会压缩后保存在本地；正式环境请上传到对象存储并保存 URL。
+            </view>
+          </view>
+        </view>
       </view>
 
       <view class="field">
@@ -465,6 +521,78 @@ onLoad((query: any) => {
 .picker-arrow {
   color: $muted;
   font-size: 30rpx;
+}
+
+.image-label-row {
+  margin-bottom: 10rpx;
+}
+
+.field-label.no-margin {
+  margin-bottom: 0;
+}
+
+.field-hint {
+  font-size: 20rpx;
+  color: $muted;
+}
+
+.image-editor {
+  display: flex;
+  gap: 20rpx;
+  align-items: flex-start;
+}
+
+.image-preview {
+  width: 160rpx;
+  height: 160rpx;
+  border-radius: 20rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.preview-img {
+  width: 100%;
+  height: 100%;
+}
+
+.preview-emoji {
+  font-size: 70rpx;
+}
+
+.image-actions {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.image-btn {
+  height: 60rpx;
+  padding: 0 22rpx;
+  border-radius: 999rpx;
+  background: #f6f1ed;
+  color: $text-2;
+  font-size: 22rpx;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+}
+
+.image-btn.primary {
+  background: $brand-soft;
+  color: $brand;
+}
+
+.image-tip {
+  width: 100%;
+  font-size: 19rpx;
+  color: $muted;
+  line-height: 1.5;
 }
 
 .colors {

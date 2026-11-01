@@ -4,6 +4,7 @@ import { onLoad } from '@dcloudio/uni-app'
 import DishCard from '@/components/DishCard.vue'
 import SpecSheet from '@/components/SpecSheet.vue'
 import CartBar from '@/components/CartBar.vue'
+import CartSheet from '@/components/CartSheet.vue'
 import { db } from '@/services/db'
 import { useCartStore } from '@/stores/cart'
 import { useLiveRefresh } from '@/composables/useLiveRefresh'
@@ -21,6 +22,7 @@ const sessionId = ref('')
 const activeCategoryId = ref('')
 const specVisible = ref(false)
 const activeDish = ref<Dish | null>(null)
+const cartSheetVisible = ref(false)
 
 useLiveRefresh(2500)
 
@@ -106,6 +108,7 @@ function confirmSpec(payload: {
 }
 
 function goCart() {
+  cartSheetVisible.value = false
   uni.navigateTo({
     url: `/pages/cart/cart?tableNo=${encodeURIComponent(
       tableNo.value,
@@ -246,7 +249,14 @@ onLoad((query: any) => {
       :count="cart.count"
       :total="cart.total"
       label="去结算"
+      @open="cartSheetVisible = true"
       @action="goCart"
+    />
+
+    <CartSheet
+      :visible="cartSheetVisible"
+      @close="cartSheetVisible = false"
+      @checkout="goCart"
     />
 
     <SpecSheet

@@ -138,11 +138,19 @@ function goTables() {
 
         <view class="items">
           <view v-for="(item, index) in order.items" :key="index" class="item-row">
-            <text class="item-emoji">{{ item.emoji }}</text>
+            <view class="item-emoji">
+              <image
+                v-if="item.image"
+                :src="item.image"
+                mode="aspectFill"
+                class="item-image"
+              />
+              <template v-else>{{ item.emoji }}</template>
+            </view>
             <view class="grow">
               <view class="item-name">{{ item.name }}</view>
               <view v-if="item.options.length" class="item-options">
-                {{ item.options.map((o) => o.optionName).join(' / ') }}
+                {{ item.options.map((o) => `${o.groupName}：${o.optionName}`).join(' · ') }}
               </view>
               <view v-if="item.note" class="item-note">备注：{{ item.note }}</view>
             </view>
@@ -362,8 +370,19 @@ function goTables() {
 .item-emoji {
   font-size: 28rpx;
   width: 38rpx;
+  height: 38rpx;
   text-align: center;
   flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8rpx;
+  overflow: hidden;
+}
+
+.item-image {
+  width: 100%;
+  height: 100%;
 }
 
 .item-name {

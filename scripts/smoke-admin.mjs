@@ -109,13 +109,43 @@ try {
   await page.locator('.add-table-btn').click()
   await page.locator('.table-row', { hasText: 'C01' }).waitFor({ state: 'visible', timeout: 5000 })
   console.log('✔ 桌台添加成功')
-  await page.locator('.table-row', { hasText: 'C01' }).locator('.table-delete').click()
+
+  // 编辑空闲桌台：改桌号 / 座位 / 区域
+  await page.locator('.table-row', { hasText: 'C01' }).locator('.table-edit').click()
+  await page.locator('.table-row.editing .edit-no input').fill('C02')
+  await page.locator('.table-row.editing .edit-seats input').fill('6')
+  await page.locator('.table-row.editing .edit-zone input').fill('包间')
+  await page.locator('.table-row.editing .table-save').click()
+  await page.waitForTimeout(800)
+  await page.locator('.table-row', { hasText: 'C02' }).waitFor({ state: 'visible', timeout: 5000 })
+  const editedMeta = await page.locator('.table-row', { hasText: 'C02' }).innerText()
+  if (!editedMeta.includes('6 人') || !editedMeta.includes('包间')) {
+    throw new Error(`桌台编辑未保存: ${editedMeta}`)
+  }
+  console.log('✔ 桌台编辑成功（桌号 / 座位 / 区域）')
+
+  // 使用中的桌台不允许改桌号
+  await page.locator('.table-row', { hasText: 'A02' }).locator('.table-edit').click()
+  await page.locator('.table-row.editing .edit-no input').fill('A29')
+  await page.locator('.table-row.editing .table-save').click()
+  await page.waitForTimeout(500)
+  if (!(await page.getByText('该桌台正在使用，请先清台再修改桌号').count())) {
+    throw new Error('使用中桌台改桌号未被阻止')
+  }
+  await page.locator('.table-row.editing .table-cancel').click()
+  await page.waitForTimeout(300)
+  if (!(await page.locator('.table-row', { hasText: 'A02' }).count())) {
+    throw new Error('取消编辑后桌台数据异常')
+  }
+  console.log('✔ 使用中桌台改桌号被正确阻止')
+
+  await page.locator('.table-row', { hasText: 'C02' }).locator('.table-delete').click()
   await page.locator('.uni-modal__btn_primary').click()
   await page.waitForTimeout(600)
-  if (await page.locator('.table-row', { hasText: 'C01' }).count()) {
+  if (await page.locator('.table-row', { hasText: 'C02' }).count()) {
     throw new Error('桌台删除失败')
   }
-  console.log('✔ 桌台添加 / 删除成功')
+  console.log('✔ 桌台删除成功')
 
   await page.locator('.field input').first().fill('小满食堂测试')
   await page.locator('.save-btn').click()
